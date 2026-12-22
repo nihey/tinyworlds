@@ -67,6 +67,8 @@ export interface Pin extends GeoPoint {
   name: string;
 }
 
+type TileCoverage = Readonly<{ ready: number; total: number; loading: number }>;
+
 export interface EngineEvents {
   /** every frame the view changed */
   view: (view: Readonly<ViewState>) => void;
@@ -76,6 +78,8 @@ export interface EngineEvents {
   hood: (name: string | null) => void;
   /** the lit sight changed: hovered, pinned (a click or a tap), or none */
   sight: (shown: { id: string; pinned: boolean } | null) => void;
+  /** how much of the view is sharp, for a quiet loading mark */
+  coverage: (info: TileCoverage) => void;
 }
 
 export interface EngineOptions {
@@ -251,7 +255,9 @@ export class MapEngine {
     settle: new Set(),
     hood: new Set(),
     sight: new Set(),
+    coverage: new Set(),
   };
+  private lastCoverage: TileCoverage | null = null;
   private readonly resizeObserver: ResizeObserver;
 
   constructor(options: EngineOptions) {
@@ -340,6 +346,11 @@ export class MapEngine {
   }
 
   // ---- public API ------------------------------------------------------------------------
+
+  /** The last drawn view, for signs that mount after the coverage event. */
+  getCoverage(): TileCoverage | null {
+    return this.lastCoverage;
+  }
 
   on<K extends keyof EngineEvents>(event: K, listener: EngineEvents[K]): () => void {
     this.listeners[event].add(listener);
@@ -612,6 +623,40 @@ export class MapEngine {
     this.maxTiles = clamp(Math.round(onScreen * 2.5), 48, 200);
   }
 
+  /** How many of the tiles on screen are sharp. */
+  private emitCoverage(): void {
+    const v = this.view;
+    const z = levelForScale(v.scale * Math.min(v.dpr, 2), this.pyramid.maxZ);
+    const range = this.pyramid.range(z, v);
+    let total = 0;
+    let ready = 0;
+    let loading = 0;
+    for (const want of this.wanted) {
+      if (
+        want.z === z &&
+        want.tx >= range.tx0 &&
+        want.tx <= range.tx1 &&
+        want.ty >= range.ty0 &&
+        want.ty <= range.ty1
+      )
+        loading++;
+    }
+    for (let ty = range.ty0; ty <= range.ty1; ty++) {
+      for (let tx = range.tx0; tx <= range.tx1; tx++) {
+        if (!this.pyramid.has(z, tx, ty)) continue;
+        total++;
+        const tile = this.tiles.get(tileKey(z, tx, ty));
+        if (tile?.state === "ready" && tile.bitmap) ready++;
+        else if (tile?.state === "loading") loading++;
+      }
+    }
+    const last = this.lastCoverage;
+    if (last && last.ready === ready && last.total === total && last.loading === loading) return;
+    const info = { ready, total, loading };
+    this.lastCoverage = info;
+    for (const listener of this.listeners.coverage) listener(info);
+  }
+
   /** Keeps the view on the map and refreshes the visible rectangle. */
   private constrain(): void {
     const v = this.view;
@@ -825,6 +870,7 @@ export class MapEngine {
         }
       }
     }
+    this.emitCoverage();
     return fading;
   }
 
