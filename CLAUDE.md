@@ -164,6 +164,10 @@ Each sub-project has its own `CLAUDE.md`.
   (`tinyworlds-frontend/public/email/`), the city's picture its real share card; `SITE_URL` is
   where they are. A mail never holds up or undoes a donation, a deploy or a sign-in, and goes
   only to the person's own address (`tinyworlds-api/CLAUDE.md`, Mails).
+- **The maps' data can come through a CDN.** With `DATA_CDN` set for a deploy, the viewer asks it
+  for whatever carries a version (tiles, indexes, the walk's squares), and the site for the
+  manifests and for anything the CDN does not give. The privacy policy then names it
+  (`deploy/README.md`).
 - **An address that leads nowhere is answered.** A world's address is easy to guess, so the web
   server answers any address it has nothing for with the front page's `404.html` (still a 404),
   which reads it: a city that is not built (`/tinyparis/`) is offered to fund, with Donate opening

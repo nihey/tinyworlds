@@ -34,22 +34,23 @@ npm run stills       # public/loops/: the front page's pictures at its sizes, an
 
 ### Environment (all inlined at build time)
 
-| Variable                                                      | Default                    | Meaning                                                                                                                   |
-| ------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_TARGET`                                          | `maps`                     | the build: `maps`, every world, or `home`, the front page and the pages beside it; anything else fails the build          |
-| `NEXT_PUBLIC_BASE_PATH`                                       | empty                      | sub-path the whole site is served under, if any                                                                           |
-| `NEXT_PUBLIC_DATA_BASE`                                       | `<base path>/data/{world}` | URL prefix of a world's data folder, `{world}` being its id (`/{world}/data`)                                             |
-| `NEXT_PUBLIC_SITE_URL`                                        | unset                      | site origin, for share cards; unset = text-only card                                                                      |
-| `NEXT_PUBLIC_ANALYTICS_SRC` / `NEXT_PUBLIC_ANALYTICS_SITE_ID` | unset                      | tracker script URL and site id; unset = no analytics                                                                      |
-| `NEXT_PUBLIC_GTM_ID`                                          | unset                      | Google Tag Manager container id (`GTM-XXXXXXX`); unset = nothing from Google is loaded                                    |
-| `NEXT_PUBLIC_DONATE_URL`                                      | unset                      | payment link (hosted checkout) in English, and the fallback for the other languages                                       |
-| `NEXT_PUBLIC_DONATE_URL_PT` / `NEXT_PUBLIC_DONATE_URL_ES`     | unset                      | the same checkout in Portuguese / Spanish                                                                                 |
-| `NEXT_PUBLIC_API_URL`                                         | unset                      | GraphQL endpoint of `tinyworlds-api`: a URL or a same-origin path (`/api/graphql`)                                        |
-| `NEXT_PUBLIC_HOME_URL`                                        | `/`                        | where the front page is, for the "All cities" link inside a map                                                           |
-| `NEXT_PUBLIC_WORLDS_BASE`                                     | empty                      | what the worlds' folders hang from on the front page (`""` → `/tinynyc/`)                                                 |
-| `NEXT_PUBLIC_CARDS_BASE`                                      | unset                      | **dev only**: take the front page's card pictures from one folder (`/og`)                                                 |
-| `NEXT_PUBLIC_HERO_FILMS`                                      | what is in `public/loops/` | the worlds the front page's hero shows, comma-separated; set by `next.config.ts`, by hand only to try the hero with fewer |
-| `NEXT_PUBLIC_STILLS`                                          | what is in `public/loops/` | the front page's pictures that have smaller copies (`card-tinynyc`, `hero-tinyrao`); set by `next.config.ts`              |
+| Variable                                                      | Default                    | Meaning                                                                                                                                |
+| ------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_TARGET`                                          | `maps`                     | the build: `maps`, every world, or `home`, the front page and the pages beside it; anything else fails the build                       |
+| `NEXT_PUBLIC_BASE_PATH`                                       | empty                      | sub-path the whole site is served under, if any                                                                                        |
+| `NEXT_PUBLIC_DATA_BASE`                                       | `<base path>/data/{world}` | URL prefix of a world's data folder, `{world}` being its id (`/{world}/data`)                                                          |
+| `NEXT_PUBLIC_DATA_CDN` / `NEXT_PUBLIC_DATA_CDN_NAME`          | unset                      | origin of a CDN for the maps' data, and who runs it (the privacy policy names them; required with it); unset = the site serves its own |
+| `NEXT_PUBLIC_SITE_URL`                                        | unset                      | site origin, for share cards; unset = text-only card                                                                                   |
+| `NEXT_PUBLIC_ANALYTICS_SRC` / `NEXT_PUBLIC_ANALYTICS_SITE_ID` | unset                      | tracker script URL and site id; unset = no analytics                                                                                   |
+| `NEXT_PUBLIC_GTM_ID`                                          | unset                      | Google Tag Manager container id (`GTM-XXXXXXX`); unset = nothing from Google is loaded                                                 |
+| `NEXT_PUBLIC_DONATE_URL`                                      | unset                      | payment link (hosted checkout) in English, and the fallback for the other languages                                                    |
+| `NEXT_PUBLIC_DONATE_URL_PT` / `NEXT_PUBLIC_DONATE_URL_ES`     | unset                      | the same checkout in Portuguese / Spanish                                                                                              |
+| `NEXT_PUBLIC_API_URL`                                         | unset                      | GraphQL endpoint of `tinyworlds-api`: a URL or a same-origin path (`/api/graphql`)                                                     |
+| `NEXT_PUBLIC_HOME_URL`                                        | `/`                        | where the front page is, for the "All cities" link inside a map                                                                        |
+| `NEXT_PUBLIC_WORLDS_BASE`                                     | empty                      | what the worlds' folders hang from on the front page (`""` → `/tinynyc/`)                                                              |
+| `NEXT_PUBLIC_CARDS_BASE`                                      | unset                      | **dev only**: take the front page's card pictures from one folder (`/og`)                                                              |
+| `NEXT_PUBLIC_HERO_FILMS`                                      | what is in `public/loops/` | the worlds the front page's hero shows, comma-separated; set by `next.config.ts`, by hand only to try the hero with fewer              |
+| `NEXT_PUBLIC_STILLS`                                          | what is in `public/loops/` | the front page's pictures that have smaller copies (`card-tinynyc`, `hero-tinyrao`); set by `next.config.ts`                           |
 
 Production builds:
 
@@ -815,6 +816,12 @@ frame: components call methods and subscribe with `engine.on("view" | "settle" |
 - The first view's tiles come before the indexes: `places.json`, `hoods.json` and `sights.json`
   wait for the engine's `drawn` (every tile of the first view in, or failed), 3 s at the most
   (`afterTiles`, `src/map/after-tiles.ts`). Opening the search box asks for the places at once.
+
+- **A CDN, when the build names one** (`NEXT_PUBLIC_DATA_CDN`): every download of the data goes
+  through `fetchData` (`src/map/cdn.ts`; never a plain `fetch`), which asks it for what carries a
+  `?v=` and the site for the rest (the manifests) and for whatever the CDN fails to give. Addresses
+  in the code stay the site's own (`dataUrl`). The minimap's picture, an `<img>`, is always the
+  site's. The privacy policy names the CDN in such a build (`legal/cdn.ts`).
 
 Sprites ("life on the map") go in a scene layer. The context arrives in **map space** (1 unit =
 1 native map px, smoothing off), so a sprite drawn at a projected point lines up with the tiles at

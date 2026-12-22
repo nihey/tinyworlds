@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { preconnect } from "react-dom";
 import { siteMetadata, SiteShell, siteViewport } from "@/components/site-shell";
+import { DATA_CDN } from "@/map/cdn";
 import { BASE_PATH, siteOf } from "@/site";
 import { worldOf, WORLDS } from "@/worlds";
 
@@ -30,5 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export const viewport = siteViewport;
 
 export default async function WorldLayout({ children, params }: Props & { children: ReactNode }) {
+  // the tiles come from there, by `fetch`: the connection is ready when the map asks
+  if (DATA_CDN) preconnect(DATA_CDN, { crossOrigin: "anonymous" });
   return <SiteShell site={siteOf((await params).world)}>{children}</SiteShell>;
 }

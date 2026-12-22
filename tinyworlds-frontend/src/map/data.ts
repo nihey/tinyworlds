@@ -12,6 +12,7 @@ import type { Locale } from "@/i18n/locale";
 import type { MapView } from "@/lib/prefs";
 import { currentWorld } from "@/worlds/current";
 import type { World } from "@/worlds/types";
+import { fetchData } from "./cdn";
 import type { Flight, LifeFile } from "./life";
 import { parseSights, parseSightTexts, type Sight, type SightTexts } from "./sights";
 import { parseQuiz, type QuizQuestion } from "./quiz";
@@ -75,7 +76,7 @@ export function worldDataUrl(path: string, version?: string): string {
 }
 
 async function getJson(url: string, init?: RequestInit): Promise<unknown> {
-  const res = await fetch(url, init);
+  const res = await fetchData(url, init);
   if (!res.ok) throw new Error(activeStrings().errors.answered(url, res.status));
   return res.json();
 }
@@ -143,7 +144,7 @@ export async function loadLife(
 
 /** A data file that may not exist: null for a 404, the parsed JSON otherwise. */
 async function getOptionalJson(url: string, signal?: AbortSignal): Promise<unknown> {
-  const res = await fetch(url, { signal });
+  const res = await fetchData(url, { signal });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(activeStrings().errors.answered(url, res.status));
   return res.json();

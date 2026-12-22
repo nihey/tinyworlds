@@ -22,6 +22,13 @@ if (process.env.NEXT_PUBLIC_DATA_BASE && !process.env.NEXT_PUBLIC_DATA_BASE.incl
   throw new Error(
     'NEXT_PUBLIC_DATA_BASE needs "{world}" where a world\'s id goes: "/{world}/data"',
   );
+const cdn = (process.env.NEXT_PUBLIC_DATA_CDN ?? "").trim();
+if (cdn && !/^https?:\/\/[^/]+\/?$/.test(cdn))
+  throw new Error('NEXT_PUBLIC_DATA_CDN is an origin alone: "https://cdn.example.com"');
+if (cdn && !(process.env.NEXT_PUBLIC_DATA_CDN_NAME ?? "").trim())
+  throw new Error(
+    "NEXT_PUBLIC_DATA_CDN needs NEXT_PUBLIC_DATA_CDN_NAME, who runs it: the privacy policy names them",
+  );
 const home = target === "home";
 
 // The two builds are served side by side, and each deploy sweeps its own old scripts: the maps'

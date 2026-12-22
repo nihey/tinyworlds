@@ -1,4 +1,5 @@
 import { activeStrings } from "@/i18n";
+import { fetchData } from "./cdn";
 import { buildHoodShapes, hoodAt, type HoodShape } from "./hoods";
 import type { Hood, Manifest } from "./manifest";
 import { createProjection, type GeoPoint, type MapPoint, type Projection } from "./projection";
@@ -972,7 +973,7 @@ export class MapEngine {
     this.tiles.set(key, tile);
     this.inflight++;
 
-    fetch(this.tileUrl(z, tx, ty), { signal: abort.signal })
+    fetchData(this.tileUrl(z, tx, ty), { signal: abort.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.blob();
@@ -1075,7 +1076,7 @@ export class MapEngine {
     if (!sprite || !this.fileUrl || this.pictures.has(id)) return;
     const picture: SightPicture = { bitmap: null, readyAt: 0, usedAt: performance.now() };
     this.pictures.set(id, picture);
-    fetch(this.fileUrl(sprite.src))
+    fetchData(this.fileUrl(sprite.src))
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.blob();
