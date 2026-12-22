@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SITE_HOME_LOCALE } from "@/site";
+import { HOME_SITE } from "@/site";
 import { LEGAL } from ".";
 import type { LegalKind } from "./types";
 
@@ -8,7 +8,7 @@ import type { LegalKind } from "./types";
  * previews do not run the page). A page for everyone, search engines included.
  */
 export function legalMetadata(kind: LegalKind): Metadata {
-  const doc = LEGAL[kind][SITE_HOME_LOCALE];
+  const doc = LEGAL[kind][HOME_SITE.homeLocale];
   const title = `${doc.title} · tinyworlds`;
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
   const url = site ? `${site}/${kind}/` : undefined;

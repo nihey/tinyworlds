@@ -10,7 +10,7 @@ import {
 import { activeStrings } from "@/i18n";
 import type { Locale } from "@/i18n/locale";
 import type { MapView } from "@/lib/prefs";
-import { WORLD } from "@/worlds";
+import { currentWorld } from "@/worlds/current";
 import type { World } from "@/worlds/types";
 import type { Flight, LifeFile } from "./life";
 import { parseSights, parseSightTexts, type Sight, type SightTexts } from "./sights";
@@ -19,22 +19,26 @@ import { parseQuiz, type QuizQuestion } from "./quiz";
 const trimSlashes = (value: string | undefined): string => (value ?? "").trim().replace(/\/+$/, "");
 
 /**
- * Where a world's data folder is served from: NEXT_PUBLIC_DATA_BASE when it is set, otherwise
- * `<base path>/data/<world>`, which is where the pipeline writes it under public/.
+ * Where a world's data folder is served from: NEXT_PUBLIC_DATA_BASE when it is set, an address
+ * with "{world}" where the world's id goes (one build serves every world), otherwise
+ * `<base path>/data/{world}`, which is where the pipeline writes it under public/.
  */
 export function resolveDataBase(env: {
   dataBase?: string;
   basePath?: string;
   world: string;
 }): string {
-  return trimSlashes(env.dataBase) || `${trimSlashes(env.basePath)}/data/${env.world}`;
+  const pattern = trimSlashes(env.dataBase) || `${trimSlashes(env.basePath)}/data/{world}`;
+  return pattern.replaceAll("{world}", env.world);
 }
 
-const DATA_BASE = resolveDataBase({
-  dataBase: process.env.NEXT_PUBLIC_DATA_BASE,
-  basePath: process.env.NEXT_PUBLIC_BASE_PATH,
-  world: WORLD.id,
-});
+/** This page's world's data folder. */
+const worldDataBase = (): string =>
+  resolveDataBase({
+    dataBase: process.env.NEXT_PUBLIC_DATA_BASE,
+    basePath: process.env.NEXT_PUBLIC_BASE_PATH,
+    world: currentWorld().id,
+  });
 
 /**
  * The data folder of one view of a world: its own folder north up, and the full data set in
@@ -44,18 +48,20 @@ export function viewDataBase(base: string, view: MapView, turn: World["turn"]): 
   return view === "grid" && turn === "grid" ? `${base}/grid` : base;
 }
 
-let viewBase = DATA_BASE;
+let mapView: MapView = "north";
+
+const viewBase = (): string => viewDataBase(worldDataBase(), mapView, currentWorld().turn);
 
 /**
  * Point every data URL at one view of the world. The map sets it before it asks for anything,
  * and starts again when the visitor turns it: the files of one view never mix with the other's.
  */
 export function setMapView(view: MapView): void {
-  viewBase = viewDataBase(DATA_BASE, view, WORLD.turn);
+  mapView = view;
 }
 
 /** URL of a file in the world's data folder (of the view the map is turned to), with the build id as a cache key. */
-export function dataUrl(path: string, build?: string, dataBase = viewBase): string {
+export function dataUrl(path: string, build?: string, dataBase = viewBase()): string {
   const url = `${dataBase}/${path.replace(/^\/+/, "")}`;
   return build ? `${url}?v=${encodeURIComponent(build)}` : url;
 }
@@ -65,7 +71,7 @@ export function dataUrl(path: string, build?: string, dataBase = viewBase): stri
  * walk's, one for both views (it is in metres, not map px), with its version as a cache key.
  */
 export function worldDataUrl(path: string, version?: string): string {
-  return dataUrl(path, version, DATA_BASE);
+  return dataUrl(path, version, worldDataBase());
 }
 
 async function getJson(url: string, init?: RequestInit): Promise<unknown> {

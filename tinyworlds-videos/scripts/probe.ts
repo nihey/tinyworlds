@@ -6,9 +6,9 @@ import { ROOT } from "./lib/world.js";
 /**
  * Look before filming: stills of the viewer at given views and moments, to choose a take's
  * framings. Each argument is name:lon,lat,scale[,riseMetres][@seconds][+chrome].
- *   VIEWER_URL=http://localhost:3211/ npx tsx scripts/probe.ts top:-73.9857,40.7484,3,380
+ *   VIEWER_URL=http://localhost:3211/tinynyc/ npx tsx scripts/probe.ts top:-73.9857,40.7484,3,380
  */
-const url = process.env.VIEWER_URL ?? "http://localhost:3000/";
+const url = process.env.VIEWER_URL ?? "http://localhost:3000/tinynyc/";
 const out = path.join(ROOT, "out/probe");
 fs.mkdirSync(out, { recursive: true });
 const { browser, page } = await openStage(url);

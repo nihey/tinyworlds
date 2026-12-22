@@ -16,7 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useI18n } from "@/hooks/use-i18n";
 import type { MapView } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
-import { SITE_ID } from "@/site";
+import { useSite } from "@/components/site-provider";
 import { Compass } from "./compass";
 
 interface ToolButtonProps extends ComponentProps<"button"> {
@@ -93,6 +93,7 @@ export function ToolColumn({
   style,
 }: ToolColumnProps) {
   const { t } = useI18n();
+  const site = useSite();
   const icon = { className: "size-[18px]", strokeWidth: 2.25 } as const;
   return (
     <nav
@@ -158,7 +159,7 @@ export function ToolColumn({
             label={t.tools.donate}
             onClick={onDonate}
             data-rybbit-event="donate_open"
-            data-rybbit-prop-world={SITE_ID}
+            data-rybbit-prop-world={site.id}
           >
             <Heart className="size-[18px] fill-taxi text-taxi" strokeWidth={2.25} />
           </ToolButton>

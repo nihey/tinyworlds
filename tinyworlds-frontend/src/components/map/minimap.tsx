@@ -5,7 +5,6 @@ import { useI18n } from "@/hooks/use-i18n";
 import { cn } from "@/lib/utils";
 import { dataUrl } from "@/map/data";
 import type { MapEngine } from "@/map/engine";
-import { WORLD } from "@/worlds";
 
 interface MinimapProps {
   engine: MapEngine;
@@ -83,7 +82,7 @@ export function Minimap({ engine, compact, className, style }: MinimapProps) {
       ctx.strokeStyle = "#15171a";
       ctx.lineWidth = 3.5;
       ctx.strokeRect(box.x, box.y, box.w, box.h);
-      ctx.strokeStyle = WORLD.accent.color;
+      ctx.strokeStyle = engine.accent;
       ctx.lineWidth = 1.75;
       ctx.strokeRect(box.x, box.y, box.w, box.h);
     };

@@ -11,7 +11,7 @@ import {
   type MinimapTones,
 } from "@/walk/minimap";
 import { LIT, SHADE } from "@/walk/render/palette";
-import { WORLD } from "@/worlds";
+import { useWorld } from "@/components/site-provider";
 
 /**
  * The walk's minimap in the bottom-left corner (`walk/minimap.ts` draws it): a small square sign
@@ -35,7 +35,7 @@ function sizing(css: number, dpr: number): { pixels: number; cssPx: number } {
 }
 
 /** The tones: the sign's dark for the land, the palette's deep water, paper for the streets. */
-function tonesFor(game: WalkGame, canvas: HTMLCanvasElement): MinimapTones {
+function tonesFor(game: WalkGame, canvas: HTMLCanvasElement, accent: string): MinimapTones {
   const ix = game.world.index;
   const sign = getComputedStyle(canvas).getPropertyValue("--sign").trim();
   return {
@@ -46,7 +46,7 @@ function tonesFor(game: WalkGame, canvas: HTMLCanvasElement): MinimapTones {
     major: paletteHex(ix, "markingWhite", LIT, "#e4e3db"),
     // the bridges and highways: a warm tone apart from the streets, the water and the accent
     elevated: paletteHex(ix, "salmon", LIT, "#e3ab8d"),
-    you: WORLD.accent.color,
+    you: accent,
     ink: "#15171a",
     north: "#f4f2ec",
   };
@@ -54,6 +54,7 @@ function tonesFor(game: WalkGame, canvas: HTMLCanvasElement): MinimapTones {
 
 export function StreetMinimap({ game, reducedMotion }: { game: WalkGame; reducedMotion: boolean }) {
   const { t } = useI18n();
+  const accent = useWorld().accent.color;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -63,7 +64,7 @@ export function StreetMinimap({ game, reducedMotion }: { game: WalkGame; reduced
     if (!canvas || !box) return;
     let drawer: MinimapDrawer;
     try {
-      drawer = new MinimapDrawer(canvas, game.world, tonesFor(game, canvas));
+      drawer = new MinimapDrawer(canvas, game.world, tonesFor(game, canvas, accent));
     } catch {
       // no 2d canvas: the walk goes on without it
       box.hidden = true;
@@ -107,7 +108,7 @@ export function StreetMinimap({ game, reducedMotion }: { game: WalkGame; reduced
       observer.disconnect();
       cancelAnimationFrame(raf);
     };
-  }, [game, reducedMotion]);
+  }, [game, reducedMotion, accent]);
 
   return (
     <div

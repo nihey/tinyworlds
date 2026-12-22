@@ -28,6 +28,11 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # both builds, as a deploy makes them; the front page asks no API here and bakes in nothing
+      - run: npm run build && npm run check-maps
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_TARGET: home
 
   api:
     runs-on: ubuntu-24.04

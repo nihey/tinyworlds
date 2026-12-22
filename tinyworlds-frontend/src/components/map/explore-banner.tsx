@@ -1,18 +1,16 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
+import { useWorld } from "@/components/site-provider";
 import { useI18n } from "@/hooks/use-i18n";
 import { placesUrl } from "@/lib/explore";
 import { siteEvent } from "@/lib/site-events";
 import { cn } from "@/lib/utils";
-import { HOME_URL, SITE_ID } from "@/site";
-import { WORLDS } from "@/worlds";
-
-/** The site's other places: every world but the one this map is of. */
-const OTHERS = Object.values(WORLDS).filter((world) => world.id !== SITE_ID);
+import { HOME_URL } from "@/site";
+import { WORLDS, type World } from "@/worlds";
 
 /** A skyline of four towers, each lit in another world's colour: the other places, in a glyph. */
-function Skyline() {
+function Skyline({ worlds }: { worlds: World[] }) {
   const heights = [7, 11, 14, 9];
   return (
     <svg
@@ -28,7 +26,7 @@ function Skyline() {
           y={14 - height}
           width={4}
           height={height}
-          fill={OTHERS[i % OTHERS.length].accent.color}
+          fill={worlds[i % worlds.length].accent.color}
         />
       ))}
     </svg>
@@ -48,22 +46,25 @@ export function ExploreBanner({
   style?: React.CSSProperties;
 }) {
   const { t } = useI18n();
-  if (OTHERS.length === 0) return null;
+  const { id } = useWorld();
+  // the site's other places: every world but the one this map is of
+  const others = Object.values(WORLDS).filter((world) => world.id !== id);
+  if (others.length === 0) return null;
   return (
     // another build of the site, so a plain link
     <a
       href={placesUrl(HOME_URL)}
       data-rybbit-event="explore_more"
-      data-rybbit-prop-world={SITE_ID}
-      onClick={() => siteEvent("explore_more", { world: SITE_ID })}
+      data-rybbit-prop-world={id}
+      onClick={() => siteEvent("explore_more", { world: id })}
       className={cn(
         "other-places sign group z-[5] flex items-center gap-2.5 py-2.5 pr-3 pl-3 text-[13px] leading-snug font-semibold text-paper outline-none focus-visible:shadow-[0_0_0_2px_var(--taxi)]",
         className,
       )}
       style={style}
     >
-      <Skyline />
-      <span className="min-w-0">{t.explore.more.replace("{n}", String(OTHERS.length))}</span>
+      <Skyline worlds={others} />
+      <span className="min-w-0">{t.explore.more.replace("{n}", String(others.length))}</span>
       <ArrowRight
         aria-hidden
         className="size-4 shrink-0 text-taxi transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"

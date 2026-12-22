@@ -6,7 +6,7 @@ import { ACTION } from "@/components/styles";
 import { useI18n } from "@/hooks/use-i18n";
 import { API_URL } from "@/lib/donate";
 import { cityAsked, fetchHall, hallCities, hallTotals, type HallData } from "@/lib/hall";
-import { SITE_ID } from "@/site";
+import { HOME } from "@/worlds";
 import { CityHall } from "./city-hall";
 import {
   BuiltCityCard,
@@ -159,7 +159,7 @@ export function HallOfFame({ initial }: { initial: HallData | null }) {
                   type="button"
                   onClick={() => donate(null)}
                   data-rybbit-event="donate_open"
-                  data-rybbit-prop-world={SITE_ID}
+                  data-rybbit-prop-world={HOME}
                   className={ACTION}
                 >
                   <Heart aria-hidden className="size-4 fill-current" strokeWidth={2.5} />

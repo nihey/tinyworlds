@@ -9,7 +9,7 @@ import { LOCALE_NAMES, LOCALES, type LocalePref } from "@/i18n";
 import type { Prefs, ThemePref } from "@/lib/prefs";
 import { CONDITIONS, type WeatherPref } from "@/map/weather";
 import type { WeatherReport } from "@/lib/weather-api";
-import { WORLD } from "@/worlds";
+import { useWorld } from "@/components/site-provider";
 
 interface RowProps {
   label: string;
@@ -56,6 +56,7 @@ interface SettingsPanelProps {
 export function SettingsPanel({ prefs, onChange, hoodLines, report }: SettingsPanelProps) {
   const strengthId = useId();
   const { t, copy, locale } = useI18n();
+  const world = useWorld();
   const keys: [string[], string][] = [
     [["/"], t.settings.keys.search],
     [["+", "−"], t.settings.keys.zoom],
@@ -144,7 +145,7 @@ export function SettingsPanel({ prefs, onChange, hoodLines, report }: SettingsPa
             onChange={(event) => onChange({ weather: event.target.value as WeatherPref })}
             className="h-8 max-w-[66%] rounded-md bg-sign-raised px-2 text-sm text-paper focus-visible:outline-taxi"
           >
-            {!WORLD.fictional && <option value="live">{t.settings.conditions.live}</option>}
+            {!world.fictional && <option value="live">{t.settings.conditions.live}</option>}
             {CONDITIONS.map((condition) => (
               <option key={condition} value={condition}>
                 {t.settings.conditions[condition]}

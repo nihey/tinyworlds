@@ -17,7 +17,7 @@ import {
 
 import { DRIVE_SHOTS, driveResult, isDriveName, stageDrive, type DriveName } from "./street-walk-drive.js";
 
-const VIEWER = process.env.VIEWER_URL ?? "http://127.0.0.1:3177/";
+const VIEWER = process.env.VIEWER_URL ?? "http://127.0.0.1:3177/tinynyc/";
 const PROJECT = path.resolve("street-walk");
 const TAKES = path.join(PROJECT, "assets", "takes");
 

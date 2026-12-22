@@ -1,10 +1,10 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
+import { useWorld } from "@/components/site-provider";
 import { useI18n } from "@/hooks/use-i18n";
 import { siteEvent } from "@/lib/site-events";
 import { cn } from "@/lib/utils";
-import { SITE_ID } from "@/site";
 
 /**
  * The sign that starts Guess the building, under "more cities and worlds": an invitation to name
@@ -20,13 +20,14 @@ export function QuizBanner({
   style?: React.CSSProperties;
 }) {
   const { t } = useI18n();
+  const { id } = useWorld();
   return (
     <button
       type="button"
       data-rybbit-event="quiz_start"
-      data-rybbit-prop-world={SITE_ID}
+      data-rybbit-prop-world={id}
       onClick={() => {
-        siteEvent("quiz_start", { world: SITE_ID });
+        siteEvent("quiz_start", { world: id });
         onStart();
       }}
       className={cn(

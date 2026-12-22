@@ -14,7 +14,8 @@ import { broughtBy } from "@/lib/brought-by";
 import { API_URL, formatUsd } from "@/lib/donate";
 import { cityHallPeople, fetchCityHall } from "@/lib/hall";
 import { cn } from "@/lib/utils";
-import { HALL_URL, SITE_ID, worldCardSrcSet, worldCardUrl, worldLoopUrl, worldUrl } from "@/site";
+import { HALL_URL, worldCardSrcSet, worldCardUrl, worldLoopUrl, worldUrl } from "@/site";
+import { HOME } from "@/worlds";
 import { AchievementBadges } from "./achievement-badges";
 import { LEADERBOARD, PersonCard } from "./hall-cards";
 import { HallFrame } from "./hall-frame";
@@ -170,7 +171,7 @@ export function CityHall({ slug, initial }: { slug: string; initial: CityBenefac
                           type="button"
                           onClick={() => donate(city.name)}
                           data-rybbit-event="donate_open"
-                          data-rybbit-prop-world={SITE_ID}
+                          data-rybbit-prop-world={HOME}
                           data-rybbit-prop-city={city.name}
                           className={ACTION}
                         >

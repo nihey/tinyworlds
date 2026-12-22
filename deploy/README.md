@@ -3,7 +3,7 @@
 Two things run in production:
 
 - **The site**: static files behind a stock `nginx` container. No build step on the server and
-  nothing to restart: `deploy.sh` builds a viewer locally and rsyncs it, with that world's
+  nothing to restart: `deploy.sh` builds the viewer locally and rsyncs it, with the worlds'
   tiles, into a directory the container serves. The tiles are too large (≈ 0.8 GB and 30,000
   files for New York) to live in git or in an image, which is why they are copied rather than
   baked in.
@@ -58,7 +58,8 @@ Any host that can run containers works.
   takes a key of its own, below.)
 
 The front page is `site/index.html`; each world is a folder beside it (`site/tinynyc/`,
-`site/tinyrao/`). `nginx.conf` matches worlds by pattern, so adding one needs no configuration
+`site/tinyrao/`), with its page, its share card and its data. The maps are one build and share
+their scripts, in `site/maps/_next/`; the front page's own are in `site/_next/`. `nginx.conf` matches worlds by pattern, so adding one needs no configuration
 change. An address with nothing behind it is answered with the front page's `site/404.html`
 (`error_page`, status 404), which reads the address and offers what it can; a missing tile,
 index or script keeps nginx's plain 404.
@@ -97,7 +98,8 @@ open). `release`:
    `API_DEPLOY_WEBHOOK` and waits for the new one: the API's `{ uptime }` must come from a
    process started after the deploy was asked for. Its migrations and seed run as it starts;
 3. if `tinyworlds-frontend/` or `deploy/` changed since, runs `deploy.sh all --no-data`, which
-   checks every world against the data **on the server**, builds them all, uploads them and
+   checks every world against the data **on the server**, builds the maps and the front page,
+   uploads them and
    announces the newly built cities (`ANNOUNCE_HOST`, below; a warning at worst);
 4. records each part's commit once it is up. A part that failed keeps its old commit, so the
    next run tries it again; the API is deployed before the viewers, which may count on it.
@@ -123,7 +125,7 @@ against a pretend server and a pretend API and checks the order below; run it af
 **The order, when both changed.** The API's host may keep a deploy waiting for minutes, so the
 maps are built while the API is on its way. What may count on the new API waits until it answers:
 the front page's build (it bakes in what the API says) and every upload. If the API does not come
-up, no viewer goes up; if a viewer does not build, the API's own deploy is still seen to its end
+up, no viewer goes up; if the maps do not build, the API's own deploy is still seen to its end
 and recorded.
 
 ## By hand
@@ -131,12 +133,12 @@ and recorded.
 ```bash
 deploy/deploy.sh release             # what the workflow runs: main's API and viewers, where the server is behind
 deploy/deploy.sh all --no-data       # after a frontend change: every world, then the front page
-deploy/deploy.sh all --no-data --serial      # the same, one build and one upload at a time
-deploy/deploy.sh all --no-data --parallel=5  # the same, 5 at a time (default 3)
+deploy/deploy.sh all                 # the same with every world's data, 3 worlds at a time
+deploy/deploy.sh all --parallel=5    # the same, 5 at a time; --serial: one, with its progress
 deploy/deploy.sh check               # only the checks `all` starts with
 
 deploy/deploy.sh tinynyc             # after re-rendering: site + data
-deploy/deploy.sh tinyrao --no-data   # one world's code
+deploy/deploy.sh tinyrao --no-data   # one world's page
 deploy/deploy.sh tinynyc --index     # site + indexes (places, hoods, life, sights and their pictures, quiz) + manifest, not the tiles
 deploy/deploy.sh tinyrao --data      # data only, no build
 deploy/deploy.sh tinynyc --walk      # the street walk's data only (squares, walk.json, manifest), no build
@@ -149,9 +151,16 @@ anything it checks every world and lists everything missing: its map data (with 
 the manifest, and quiz where it has one, on the server: what the code will be served beside), its share card,
 its pipeline city (`tinyworlds-pipeline/src/cities/<id>.ts`), and a mention in `CLAUDE.md`'s
 worlds table, `README.md` and `tinyworlds-frontend/CLAUDE.md`. A world without a front-page loop
-only gets a note. Then it builds every target, and **uploads only once all of them have
-built**: a failing build leaves the whole site as it was, and its log's end is printed. The
-worlds go up first and the front page last, since its links lead to them. `all` also takes
+only gets a note. Then it builds the maps (one build of every world) and the front page, and
+**uploads only once both have built**: a failing build leaves the whole site as it was, and its
+log's end is printed. The maps' build is also read before it is sent (`npm run check-maps`): each
+page must have its own world's words.
+
+What goes up, in order: the maps' scripts (`site/maps/_next/`), every world's page, then the
+maps' old scripts are removed; the worlds' data (when it is sent); and the front page last,
+since its links lead to the worlds. A page therefore never names a script that is not there. One
+world on its own (`deploy.sh tinyrao`) also comes from a build of every map, sends its own page
+only, and removes no script, since the other worlds still run on the older ones. `all` also takes
 `--index` and `--data` (no build: every world's data). A world whose viewer file says
 `walk: true` also needs its street walk (`walk/walk.json`, here or, with `--no-data`, on the
 server): the check lists it as missing otherwise, except for `--index`, which sends no walk.

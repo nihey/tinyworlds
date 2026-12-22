@@ -35,16 +35,8 @@ import { heroOrder } from "@/lib/home";
 import type { HomeAtBuild } from "@/lib/home-build";
 import { cn } from "@/lib/utils";
 import { byVisits, siteTotals } from "@/lib/visits";
-import {
-  ADMIN_PATH,
-  CONTACT_EMAIL,
-  CONTACT_URL,
-  GITHUB_URL,
-  HALL_URL,
-  ME_PATH,
-  SITE_ID,
-} from "@/site";
-import { WORLDS } from "@/worlds";
+import { ADMIN_PATH, CONTACT_EMAIL, CONTACT_URL, GITHUB_URL, HALL_URL, ME_PATH } from "@/site";
+import { HOME, WORLDS } from "@/worlds";
 
 /** the footer's quiet links: the address, the terms and the privacy policy, the cookie settings, the admin pages */
 const FOOTER_LINK =
@@ -117,7 +109,7 @@ export function Landing({ initial }: { initial?: HomeAtBuild }) {
     slug: city.slug,
     name: city.name,
   });
-  const takesDonations = API_URL !== "" || paymentLinkFor(locale, SITE_ID) !== null;
+  const takesDonations = API_URL !== "" || paymentLinkFor(locale, HOME) !== null;
   const visits = useWorldVisits(WORLD_IDS, initial?.visits ?? null);
   const shownVisits = API_URL !== "" ? visits.counts : undefined;
   const worlds = useMemo(() => byVisits(WORLD_LIST, visits.ranked), [visits.ranked]);

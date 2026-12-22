@@ -1,25 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { DICTIONARIES, LOCALES } from "@/i18n";
-import { DEFAULT_WORLD, HOME, IS_HOME, resolveWorld, WORLD, WORLDS } from "..";
+import { DEFAULT_WORLD, HOME, IS_HOME, worldOf, WORLDS } from "..";
 
-describe("resolveWorld", () => {
-  it("defaults to tinynyc", () => {
+describe("worldOf", () => {
+  it("is tinynyc for the front page, which has none of its own", () => {
     expect(DEFAULT_WORLD).toBe("tinynyc");
-    expect(resolveWorld(undefined).id).toBe("tinynyc");
-    expect(resolveWorld("  ").id).toBe("tinynyc");
-    expect(WORLD.id).toBe("tinynyc");
+    expect(worldOf(HOME).id).toBe("tinynyc");
   });
 
   it("picks a world by id", () => {
-    expect(resolveWorld("tinyrao").id).toBe("tinyrao");
-    expect(resolveWorld("tinyrao").homeLocale).toBe("pt-BR");
-    expect(resolveWorld("tinynyc").homeLocale).toBe("en-US");
-    expect(resolveWorld("tinyorl").id).toBe("tinyorl");
-    expect(resolveWorld("tinyorl").homeLocale).toBe("en-US");
-    expect(resolveWorld("tinyfte").id).toBe("tinyfte");
-    expect(resolveWorld("tinyfte").homeLocale).toBe("es-ES");
-    expect(resolveWorld("tinyvlc").id).toBe("tinyvlc");
-    expect(resolveWorld("tinyvlc").homeLocale).toBe("es-ES");
+    expect(worldOf("tinyrao").id).toBe("tinyrao");
+    expect(worldOf("tinyrao").homeLocale).toBe("pt-BR");
+    expect(worldOf("tinynyc").homeLocale).toBe("en-US");
+    expect(worldOf("tinyorl").id).toBe("tinyorl");
+    expect(worldOf("tinyorl").homeLocale).toBe("en-US");
+    expect(worldOf("tinyfte").id).toBe("tinyfte");
+    expect(worldOf("tinyfte").homeLocale).toBe("es-ES");
+    expect(worldOf("tinyvlc").id).toBe("tinyvlc");
+    expect(worldOf("tinyvlc").homeLocale).toBe("es-ES");
     for (const id of [
       "tinylas",
       "tinylax",
@@ -36,8 +34,8 @@ describe("resolveWorld", () => {
       "tinywinterfell",
       "tinykingslanding",
     ]) {
-      expect(resolveWorld(id).id).toBe(id);
-      expect(resolveWorld(id).homeLocale).toBe("en-US");
+      expect(worldOf(id).id).toBe(id);
+      expect(worldOf(id).homeLocale).toBe("en-US");
     }
   });
 
@@ -72,7 +70,7 @@ describe("resolveWorld", () => {
   });
 
   it("stops on an id it does not know, naming the ones it does", () => {
-    expect(() => resolveWorld("tinysp")).toThrow(/tinysp.*tinynyc, tinyrao.*home/);
+    expect(() => worldOf("tinysp")).toThrow(/tinysp.*tinynyc, tinyrao.*home/);
   });
 
   it("keeps the front page apart: it is a build target, not a world", () => {
@@ -93,7 +91,7 @@ describe("worlds", () => {
   it.each(["tinyaus", "tinysfo", "tinymke", "tinybeth"])(
     "opens Street Walk from both map views and offers the building quiz in %s",
     (id) => {
-      expect(resolveWorld(id)).toMatchObject({
+      expect(worldOf(id)).toMatchObject({
         turn: "grid",
         walk: true,
         sights: true,

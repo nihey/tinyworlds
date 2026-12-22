@@ -21,7 +21,7 @@ import { weatherLight, type WeatherCondition } from "@/map/weather";
 import { watchCityLight, type LightMode } from "@/map/daylight";
 import { WalkSound } from "@/walk/sound";
 import { canDrawWalk } from "@/walk/webgl";
-import { WORLD } from "@/worlds";
+import { useWorld } from "@/components/site-provider";
 import { ControlsMenu } from "./controls-menu";
 import { PunchView } from "./punch-view";
 import { StreetMinimap } from "./street-minimap";
@@ -81,7 +81,6 @@ const FEET = 0.25;
 const SETTLE = 0.6;
 /** Ms after the first squares are shown before the frame rate counts. */
 const WARM_UP = 3000;
-const UNITS = WORLD.units === "imperial" ? "imperial" : "metric";
 const TOUCH_QUERY = "(pointer: coarse)";
 
 // kept for the visit, never stored: what the walk was left with
@@ -126,6 +125,8 @@ export default function WalkScreen({
   weather,
 }: WalkScreenProps) {
   const { t } = useI18n();
+  const world = useWorld();
+  const units = world.units === "imperial" ? "imperial" : "metric";
   const touch = useMediaQuery(TOUCH_QUERY);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -213,8 +214,8 @@ export default function WalkScreen({
         if (cancelled) return;
         try {
           view = new WalkView(canvas, data.ix, (i, j) => data.square(i, j), {
-            billboards: billboardAreas(data.ix.geo, WORLD.billboards),
-            brooklynBridge: WORLD.id === "tinynyc",
+            billboards: billboardAreas(data.ix.geo, world.billboards),
+            brooklynBridge: world.id === "tinynyc",
           });
         } catch {
           // a context the browser would not give after all
@@ -236,9 +237,9 @@ export default function WalkScreen({
           bindings: bindingsRef.current,
           reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           sound,
-          units: UNITS,
+          units,
           starter,
-          statenIslandFerry: WORLD.id === "tinynyc",
+          statenIslandFerry: world.id === "tinynyc",
         });
         // the crowd an earlier walk of the visit had to lower
         const crowd = crowdLadder().crowd;
@@ -491,7 +492,7 @@ export default function WalkScreen({
           <WalkHud
             game={game}
             bindings={bindings}
-            units={UNITS}
+            units={units}
             touch={touch}
             reducedMotion={reducedMotion}
             showLook={!touch && !locked && !menuOpen}

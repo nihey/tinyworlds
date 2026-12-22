@@ -26,7 +26,7 @@ import { loadQuiz } from "@/map/data";
 import type { MapEngine } from "@/map/engine";
 import type { QuizQuestion } from "@/map/quiz";
 import type { Sight } from "@/map/sights";
-import { WORLD } from "@/worlds";
+import { useWorld } from "@/components/site-provider";
 
 /** localStorage, reached only inside each call, so a browser that blocks it throws where it is caught. */
 const local: Pick<Storage, "getItem" | "setItem"> = {
@@ -75,6 +75,7 @@ export function useQuiz({
   change(): void;
   stop(): void;
 } {
+  const world = useWorld();
   const [state, dispatch] = useReducer(quizReducer, { phase: "off" });
   const sightById = useMemo(() => new Map(sights.map((s) => [s.id, s])), [sights]);
   const has = useCallback((id: string) => sightById.has(id), [sightById]);
@@ -120,25 +121,25 @@ export function useQuiz({
     (c: QuizChoice) => {
       const fixed = questions ? fixChoice(questions, c, has) : c;
       setChosen(fixed);
-      saveChoice(local, WORLD.id, fixed);
+      saveChoice(local, world.id, fixed);
     },
-    [questions, has],
+    [questions, has, world],
   );
 
   const open = useCallback(() => {
-    setChosen(loadChoice(local, WORLD.id));
+    setChosen(loadChoice(local, world.id));
     dispatch({ type: "open" });
-  }, []);
+  }, [world]);
 
   const queueFor = useCallback(
     (c: QuizChoice) => {
-      played.current ??= loadPlayed(local, WORLD.id);
+      played.current ??= loadPlayed(local, world.id);
       // while a new language's questions load, Play again uses those the game started with
       const list = questionsToPlay(questions, gameQuestions.current);
       gameQuestions.current = list;
       return gameOrder(list, c, played.current, has, Math.random);
     },
-    [questions, has],
+    [questions, has, world],
   );
 
   const start = useCallback(() => {
@@ -164,9 +165,9 @@ export function useQuiz({
       dispatch({ type: "fail" });
       return;
     }
-    played.current ??= loadPlayed(local, WORLD.id);
+    played.current ??= loadPlayed(local, world.id);
     played.current.add(question.id);
-    savePlayed(local, WORLD.id, played.current);
+    savePlayed(local, world.id, played.current);
     dispatch({
       type: "ask",
       question,
@@ -182,7 +183,7 @@ export function useQuiz({
         engine.getScaleLimits(),
       ),
     );
-  }, [state, engine, questions, sightById, compact]);
+  }, [state, engine, questions, sightById, compact, world]);
 
   // between games the map is the visitor's again
   useEffect(() => {
@@ -206,7 +207,7 @@ export function useQuiz({
       // only an answer the API keeps (a counted visit) can be "the first"
       dispatch({ type: "pick", choice: picked, recorded: currentVisit() !== null });
       void sendAnswer({
-        world: WORLD.id,
+        world: world.id,
         sightId,
         choice: picked,
         choices: state.choices,
@@ -214,7 +215,7 @@ export function useQuiz({
         locale,
       }).then((tally) => dispatch({ type: "tally", sightId, tally }));
     },
-    [state, locale],
+    [state, locale, world],
   );
 
   const sight =

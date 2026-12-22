@@ -63,27 +63,24 @@ export const DEFAULT_WORLD = "tinynyc";
 /** Not a world: the build of the front page that lists them. */
 export const HOME = "home";
 
-/** Picks a world by id; an unknown id is a configuration mistake and stops the build. */
-export function resolveWorld(id: string | undefined): World {
-  const key = id?.trim() || DEFAULT_WORLD;
-  const world = WORLDS[key];
+/**
+ * This build is the front page and its pages, not the maps. NEXT_PUBLIC_TARGET is inlined at
+ * build time (the reference must stay literal for that to happen): "home", or "maps" for one
+ * build of every world, where each page says which one it is of (`current.ts`, `useWorld()`).
+ */
+export const IS_HOME = process.env.NEXT_PUBLIC_TARGET?.trim() === HOME;
+
+/**
+ * A page's world, by its id. The front page (`HOME`) has none of its own: for it this is the
+ * default world, which nothing there shows (see src/site.ts for what the page is). An unknown
+ * id is a mistake and throws.
+ */
+export function worldOf(id: string): World {
+  const world = WORLDS[id === HOME ? DEFAULT_WORLD : id];
   if (!world) {
     throw new Error(
-      `NEXT_PUBLIC_WORLD="${key}" is not a world this viewer knows. Known: ${Object.keys(WORLDS).join(", ")}, or "${HOME}" for the front page.`,
+      `"${id}" is not a world this viewer knows. Known: ${Object.keys(WORLDS).join(", ")}, or "${HOME}" for the front page.`,
     );
   }
   return world;
 }
-
-// One build, one target: NEXT_PUBLIC_WORLD is inlined at build time (the reference must stay
-// literal for that to happen).
-const target = process.env.NEXT_PUBLIC_WORLD?.trim() || DEFAULT_WORLD;
-
-/** This build is the front page, not a map. */
-export const IS_HOME = target === HOME;
-
-/**
- * The world this build is for. The front-page build has none of its own: there this is the
- * default world, which nothing on that page shows (see src/site.ts for what the page is).
- */
-export const WORLD: World = resolveWorld(IS_HOME ? DEFAULT_WORLD : target);

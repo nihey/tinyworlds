@@ -22,7 +22,7 @@ npm run takes -- page           # capture the front page for the film (HOME_URL,
 ELEVENLABS_API_KEY=… npm run sound [-- --for film|westeros]   # compose a NEW music bed → <film>/assets/music/bed.mp3 (replaces the committed one)
 npm run film [-- draft|looks|delivery]   # render the film → out/film/tinyworlds.mp4 (+ a smaller copy to share)
 npm run westeros -- stills 0 2.9 12.7    # the Westeros tour: look at its picture at those seconds (VIEWER_URL)
-npm run westeros -- take                 # film it from the viewer (NEXT_PUBLIC_WORLD=tinywesteros)
+npm run westeros -- take                 # film it from the viewer (/tinywesteros/)
 npm run westeros -- render [draft|looks|delivery]   # → out/westeros/tinywesteros.mp4 (+ a smaller copy to post)
 ELEVENLABS_API_KEY=… npm run recap -- voice [take]   # the recap's narration, a take or all → recap/assets/voice/ (committed)
 npm run recap -- take           # film the Dallas viewer for the recap (VIEWER_URL, a build of tinydal served locally)
@@ -131,8 +131,8 @@ same code as the share card's.
 - **`takes -- page` captures the real front page** as one still at twice its size, with where
   its pictures are (`page.json`); the film lays the real loops over them.
 - Start the dev servers yourself, one at a time (Next allows one per folder):
-  `NEXT_PUBLIC_WORLD=tinynyc NEXT_PUBLIC_DONATE_URL=https://example.com/donate npm run dev`,
-  then `NEXT_PUBLIC_WORLD=home NEXT_PUBLIC_CARDS_BASE=/og npm run dev`.
+  `NEXT_PUBLIC_DONATE_URL=https://example.com/donate npm run dev` (the maps, each at its own
+  address), then `NEXT_PUBLIC_TARGET=home NEXT_PUBLIC_CARDS_BASE=/og npm run dev`.
 - **The moments are the music's** (`AT` in `takes.ts`, the same numbers in the compositions):
   120 BPM, the first beat at 0.04 s. A new bed means new moments, a new take.
 - **Sound.** The bed is composed by ElevenLabs Music (`sound.ts`); the effects are eight files
@@ -192,9 +192,8 @@ made for fan communities: people who know the places.
   Dallas's thirty stones, laid at the times `STONE_TIMES` in `recap.ts` also gives the ticks.
   The real walls are the ranking's: London's empty one ends the film.
 - **The take** (`recap -- take`) is the showcase film's way of filming (`lib/film.ts`) on a
-  static build of tinydal (`NEXT_PUBLIC_WORLD=tinydal NEXT_PUBLIC_BASE_PATH=/tinydal
-NEXT_PUBLIC_DATA_BASE=/tinydal/data`, built in a copy of the frontend as `deploy.sh` does,
-  `data` linked in, served with `python3 -m http.server`). Its pointer is a pixel-art arrow
+  static build of the maps (built in a copy of the frontend as `deploy.sh` does, `public/data`
+  linked in, served with `PORT=8731 npm run preview`). Its pointer is a pixel-art arrow
   drawn into the page (it follows the real mouse), and the page's `Math.random` is seeded so
   the game's first building is always the same. Its moments are `TAKE_AT`, in film seconds.
 - **The pages are the live site's** (`recap -- pages`): only the site's own host is fetched,

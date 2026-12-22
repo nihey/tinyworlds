@@ -1,12 +1,17 @@
-// Serves the static export (out/) the way production does: under the base path.
-//   NEXT_PUBLIC_BASE_PATH=/tinynyc npm run build && NEXT_PUBLIC_BASE_PATH=/tinynyc npm run preview
-// (use the same NEXT_PUBLIC_* values for both commands; the build inlines them, this only reads the base path)
+// Serves the static export (out/) the way production does:
+//   npm run build && npm run preview                             the maps, at /tinynyc/, /tinyrao/, …
+//   NEXT_PUBLIC_TARGET=home npm run build && npm run preview     the front page, at /
+// As deploy.sh lays them out on the server, the maps' scripts answer at /maps/_next/ and a world's
+// share card in its own folder; its data is read from public/data/<world>/, wherever the build
+// asks for it (/data/<world>/ or /<world>/data/).
+// (With NEXT_PUBLIC_BASE_PATH in the build, set it here too: the build inlines it, this reads it.)
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("../out", import.meta.url)));
+const data = resolve(fileURLToPath(new URL("../public/data", import.meta.url)));
 const base = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "");
 const port = Number(process.env.PORT ?? 4173);
 
@@ -45,8 +50,13 @@ createServer((req, res) => {
     }
     path = path.slice(base.length);
   }
-  let file = join(root, normalize(path));
-  if (!file.startsWith(root)) {
+  path = normalize(path)
+    .replace(/^\/maps\/_next\//, "/_next/")
+    .replace(/^\/[a-z0-9]+\/og\//, "/og/")
+    .replace(/^\/([a-z0-9]+)\/data\//, "/data/$1/");
+  const inData = path.startsWith("/data/");
+  let file = inData ? join(data, path.slice("/data/".length)) : join(root, path);
+  if (!file.startsWith(inData ? data : root)) {
     res.writeHead(403).end();
     return;
   }

@@ -9,7 +9,8 @@ import { useMilestones } from "@/hooks/use-milestones";
 import { defaultGoal, withGoal } from "@/lib/city-picker";
 import { formatUsd } from "@/lib/donate";
 import { guessAddress } from "@/lib/not-found";
-import { CITIES_PATH, SITE_ID, worldUrl } from "@/site";
+import { CITIES_PATH, worldUrl } from "@/site";
+import { HOME } from "@/worlds";
 
 /**
  * What an address that leads nowhere shows (the front page's 404.html, which the web server
@@ -59,7 +60,7 @@ export function NotFoundPage() {
                 type="button"
                 onClick={() => donate(city.name)}
                 data-rybbit-event="donate_open"
-                data-rybbit-prop-world={SITE_ID}
+                data-rybbit-prop-world={HOME}
                 data-rybbit-prop-city={city.name}
                 className={ACTION}
               >

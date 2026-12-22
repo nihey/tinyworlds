@@ -9,7 +9,8 @@ import { siteEvent } from "@/lib/site-events";
 import type { Place } from "@/map/manifest";
 import { findWorlds } from "@/map/other-worlds";
 import type { SearchIndex } from "@/map/search";
-import { HOME_URL, SITE_ID, worldUrl } from "@/site";
+import { useWorld } from "@/components/site-provider";
+import { HOME_URL, worldUrl } from "@/site";
 import type { World } from "@/worlds";
 import { PlaceBullet, placeLabel } from "./place-types";
 import { Wordmark } from "./wordmark";
@@ -67,6 +68,7 @@ export function SearchSign({
 }: SearchSignProps) {
   const listId = useId();
   const { t, copy, locale } = useI18n();
+  const here = useWorld();
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
 
@@ -74,7 +76,7 @@ export function SearchSign({
   const results = useMemo<Row[]>(() => {
     if (!typed) return index ? index.suggest(6).map((place) => ({ kind: "place", place })) : [];
     const places = index ? index.search(query, 8) : [];
-    const worlds = findWorlds(query, SITE_ID);
+    const worlds = findWorlds(query, here);
     // a map comes before the places that match less well than its name does
     const rows: Row[] = [];
     let next = 0;
@@ -85,7 +87,7 @@ export function SearchSign({
     }
     for (const hit of worlds.slice(next)) rows.push({ kind: "world", world: hit.world });
     return rows;
-  }, [index, query, typed]);
+  }, [index, query, typed, here]);
 
   const open = focused && !unavailable && (results.length > 0 || typed);
   const current = Math.min(active, results.length - 1);
@@ -93,7 +95,7 @@ export function SearchSign({
   const choose = (row: Row) => {
     if (row.kind === "world") {
       // another build of the site: the page is left for it
-      siteEvent("explore_more", { world: SITE_ID });
+      siteEvent("explore_more", { world: here.id });
       window.location.assign(worldUrl(row.world.id));
       return;
     }
@@ -241,7 +243,7 @@ export function SearchSign({
               onPointerMove={() => !on && setActive(i)}
               onClick={() => choose(row)}
               data-rybbit-event={world ? "explore_more" : undefined}
-              data-rybbit-prop-world={world ? SITE_ID : undefined}
+              data-rybbit-prop-world={world ? here.id : undefined}
               className={cn(
                 "relative flex cursor-pointer items-center gap-3 py-1.5 pr-3.5 pl-3.5",
                 on && "bg-sign-raised",

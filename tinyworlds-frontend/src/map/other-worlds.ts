@@ -15,23 +15,23 @@ const MAX_WORLDS = 2;
  * The site's other maps whose name a query gives, best first: the place's name in any of the
  * interface's languages ("Invernalia", "Porto Real"), typed whole, from its start, or word by
  * word; spaces and apostrophes may be left out ("kingslanding"). A query shorter than three
- * letters names no map. `here` (this map) is never one of them.
+ * letters names no map. `here` (this map) is never one of them; its search rules read the query.
  */
 export function findWorlds(
   query: string,
-  here: string,
+  here: World,
   worlds: World[] = Object.values(WORLDS),
 ): WorldHit[] {
-  const typed = normalize(query);
+  const typed = normalize(query, here.search);
   const compact = typed.replaceAll(" ", "");
   if (compact.length < 3) return [];
   const typedWords = typed.split(" ");
   const hits: WorldHit[] = [];
   for (const world of worlds) {
-    if (world.id === here) continue;
+    if (world.id === here.id) continue;
     let best = 0;
     for (const copy of Object.values(world.copy)) {
-      const name = normalize(copy.city);
+      const name = normalize(copy.city, here.search);
       const whole = name.replaceAll(" ", "");
       const words = name.split(" ");
       const tier =

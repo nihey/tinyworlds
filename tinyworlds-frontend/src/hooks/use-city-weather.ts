@@ -5,15 +5,16 @@ import { API_URL } from "@/lib/donate";
 import { documentPage, everyWhileShown } from "@/lib/visits";
 import type { WeatherReport } from "@/lib/weather-api";
 import type { WeatherPref } from "@/map/weather";
-import { WORLD } from "@/worlds";
+import { useWorld } from "@/components/site-provider";
 import { useHydrated } from "./use-hydrated";
 
 /** One report for both orientations and the walk. Only the visible live map polls. */
 export function useCityWeather(pref: WeatherPref) {
   const hydrated = useHydrated();
+  const world = useWorld();
   const [report, setReport] = useState<WeatherReport | null | undefined>(undefined);
   useEffect(() => {
-    if (pref !== "live" || !hydrated || !API_URL || WORLD.fictional) return;
+    if (pref !== "live" || !hydrated || !API_URL || world.fictional) return;
     const abort = new AbortController();
     let next = 0;
     const read = async () => {
@@ -22,7 +23,7 @@ export function useCityWeather(pref: WeatherPref) {
       try {
         const { fetchWeather } = await import("@/lib/weather-api");
         if (abort.signal.aborted) return;
-        const observation = await fetchWeather(WORLD.id, abort.signal);
+        const observation = await fetchWeather(world.id, abort.signal);
         if (abort.signal.aborted) return;
         setReport(observation);
         if (observation) next = Date.now() + 10 * 60_000;
@@ -35,7 +36,7 @@ export function useCityWeather(pref: WeatherPref) {
       stop();
       abort.abort();
     };
-  }, [pref, hydrated]);
+  }, [pref, hydrated, world]);
   const live = API_URL ? report : null;
   return { condition: pref === "live" ? (live?.condition ?? "clear") : pref, report: live };
 }

@@ -14,6 +14,7 @@ import {
 } from "../load";
 import type { WalkIndex } from "../walk-index";
 import { boxVolume, deckWay, fileStreets, makeCell, roadNode, streetEdge } from "./fixtures";
+import { openPage } from "@/worlds/__tests__/open-page";
 
 /** An index whose squares exist from (0, 0) over 4 × 4. */
 function indexOf(): WalkIndex {
@@ -288,6 +289,7 @@ describe("walkData", () => {
   });
 
   it("reads the world's own walk/, whichever way the map is turned", async () => {
+    openPage("tinynyc");
     const asked: string[] = [];
     vi.stubGlobal(
       "fetch",

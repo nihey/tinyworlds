@@ -12,7 +12,8 @@ import { usePrefs } from "@/hooks/use-prefs";
 import { useDocumentLanguage, useDonationReturn, useFunnelVisit } from "@/hooks/use-site-effects";
 import { useTheme } from "@/hooks/use-theme";
 import { API_URL, paymentLinkFor } from "@/lib/donate";
-import { HOME_URL, ME_PATH, SITE_ID } from "@/site";
+import { HOME_URL, ME_PATH } from "@/site";
+import { HOME } from "@/worlds";
 
 /**
  * What every page of the hall of fame stands in: the site's name (the way back to the front
@@ -38,7 +39,7 @@ export function HallFrame({
   useFunnelVisit();
   // null: closed; otherwise open, with the city it was opened for (or none)
   const [donate, setDonate] = useState<{ city: string | null } | null>(null);
-  const takesDonations = API_URL !== "" || paymentLinkFor(locale, SITE_ID) !== null;
+  const takesDonations = API_URL !== "" || paymentLinkFor(locale, HOME) !== null;
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-8 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-8">

@@ -11,7 +11,7 @@ import { PERSON, PERSON_H, PERSON_W, personColours } from "@/map/person";
 import { dropHighlight } from "@/map/walker";
 import type { Drop } from "@/walk/drop";
 import type { MapFrame, WalkData } from "@/walk/load";
-import { WORLD } from "@/worlds";
+import { useWorld } from "@/components/site-provider";
 
 /**
  * The little person in the tool column, and the three ways to put it down: drag it onto the
@@ -89,7 +89,7 @@ export async function dropAtScreen(
 
 /** The person as pixels: an SVG, `px` CSS px per pixel. */
 export function PersonFigure({ px, className }: { px: number; className?: string }) {
-  const colours = personColours(WORLD.accent.color);
+  const colours = personColours(useWorld().accent.color);
   return (
     <svg
       aria-hidden

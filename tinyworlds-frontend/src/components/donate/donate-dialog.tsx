@@ -32,7 +32,8 @@ import {
 } from "@/lib/donate";
 import { currentVisit, trackStep } from "@/lib/funnel";
 import { rememberCheckout, sessionStore, siteEvent } from "@/lib/site-events";
-import { BUILT_CITIES, SITE_ID, SITE_NAME } from "@/site";
+import { useSite } from "@/components/site-provider";
+import { BUILT_CITIES } from "@/site";
 import { WORLDS } from "@/worlds";
 import { AmountPicker } from "./amount-picker";
 import { CityPicker } from "./city-picker";
@@ -48,12 +49,13 @@ interface DonateDialogProps {
 
 /** A dictionary line with "{wordmark}" replaced by the site's name, set a little stronger. */
 function Named({ text }: { text: string }) {
+  const site = useSite();
   const [before, after] = text.split("{wordmark}");
   if (after === undefined) return <>{text}</>;
   return (
     <>
       {before}
-      <span className="font-semibold">{SITE_NAME}</span>
+      <span className="font-semibold">{site.name}</span>
       {after}
     </>
   );
@@ -70,11 +72,12 @@ const LABEL = "block pb-1.5 text-[11px] font-semibold tracking-[0.14em] text-pap
  */
 function DonateBody({ city: opening }: { city: string | null }) {
   const { t, locale } = useI18n();
+  const site = useSite();
   const cityLabel = useId();
   const amountLabel = useId();
   const nameHintId = useId();
   const amountHintId = useId();
-  const link = paymentLinkFor(locale, SITE_ID);
+  const link = paymentLinkFor(locale, site.id);
   const { state: list, cities } = useMilestones();
   const [choice, setChoice] = useState<Choice>(
     opening ? { kind: "city", name: opening } : { kind: "none" },
@@ -88,8 +91,8 @@ function DonateBody({ city: opening }: { city: string | null }) {
 
   // the sign is open: a step of the donation funnel (the body is mounted once per opening)
   useEffect(() => {
-    trackStep("DONATE_OPENED", SITE_ID, activeLocale());
-    siteEvent("donate_open", { world: SITE_ID, city: opening });
+    trackStep("DONATE_OPENED", site.id, activeLocale());
+    siteEvent("donate_open", { world: site.id, city: opening });
     // what it opened with, once: a city chosen afterwards is the checkout's to say
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -119,7 +122,7 @@ function DonateBody({ city: opening }: { city: string | null }) {
   const checkout = async () => {
     setPending(true);
     setCheckoutFailed(false);
-    const chosen = { world: SITE_ID, city: name, amount };
+    const chosen = { world: site.id, city: name, amount };
     siteEvent("donate_checkout", chosen);
     try {
       const api = await import("@/lib/donate-api");
@@ -127,7 +130,7 @@ function DonateBody({ city: opening }: { city: string | null }) {
       const input = checkoutInput(
         choice,
         amountCents,
-        SITE_ID,
+        site.id,
         locale,
         returnUrlOf(window.location),
         currentVisit(),
@@ -144,7 +147,7 @@ function DonateBody({ city: opening }: { city: string | null }) {
       setPending(false);
       setCheckoutFailed(true);
       if (link) {
-        trackStep("CHECKOUT_STARTED", SITE_ID, locale);
+        trackStep("CHECKOUT_STARTED", site.id, locale);
         window.open(link, "_blank", "noopener,noreferrer");
       }
     }
@@ -261,7 +264,7 @@ function DonateBody({ city: opening }: { city: string | null }) {
               aria-describedby={needsName ? nameHintId : amountOff ? amountHintId : undefined}
               aria-busy={pending}
               data-rybbit-event="donate_checkout"
-              data-rybbit-prop-world={SITE_ID}
+              data-rybbit-prop-world={site.id}
               data-rybbit-prop-city={name ?? undefined}
               data-rybbit-prop-amount={amount}
               className={ACTION}
@@ -300,12 +303,12 @@ function DonateBody({ city: opening }: { city: string | null }) {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => {
-                trackStep("CHECKOUT_STARTED", SITE_ID, locale);
+                trackStep("CHECKOUT_STARTED", site.id, locale);
                 // the amount and the city are chosen on the payment page
-                siteEvent("donate_checkout", { world: SITE_ID });
+                siteEvent("donate_checkout", { world: site.id });
               }}
               data-rybbit-event="donate_checkout"
-              data-rybbit-prop-world={SITE_ID}
+              data-rybbit-prop-world={site.id}
               className={ACTION}
             >
               <Heart aria-hidden className="size-4 fill-current" strokeWidth={2.5} />

@@ -1,6 +1,5 @@
 import type { Drop } from "@/walk/drop";
 import type { DropGround, MapFrame } from "@/walk/load";
-import { WORLD } from "@/worlds";
 import type { MapEngine } from "./engine";
 
 /**
@@ -144,7 +143,7 @@ export function dropHighlight(engine: MapEngine, active: boolean, candidate?: Dr
           ctx.fillStyle = "#15171a";
           ctx.fill();
           ctx.lineWidth = 3 * px;
-          ctx.strokeStyle = WORLD.accent.color;
+          ctx.strokeStyle = engine.accent;
           ctx.stroke();
         }
         ctx.restore();

@@ -11,18 +11,26 @@ import {
   HOME_CARD_PATH,
   HOME_URL,
   RANKING_PATH,
-  SITE_ID,
-  SITE_NAME,
+  siteOf,
   worldCardUrl,
   worldHero,
   worldLoopUrl,
   worldUrl,
 } from "@/site";
+import { WORLDS } from "@/worlds";
 
 describe("site", () => {
-  it("is the default world unless the build says otherwise", () => {
-    expect(SITE_ID).toBe("tinynyc");
-    expect(SITE_NAME).toBe("tinynyc");
+  it("is a world's, or the front page's", () => {
+    expect(siteOf("tinyrao")).toEqual({
+      id: "tinyrao",
+      name: "tinyrao",
+      wordmark: "rao",
+      homeLocale: "pt-BR",
+      accent: WORLDS.tinyrao.accent,
+    });
+    expect(siteOf("home")).toMatchObject({ id: "home", name: "tinyworlds", homeLocale: "en-US" });
+    expect(siteOf("tinyrao")).toBe(siteOf("tinyrao"));
+    expect(() => siteOf("tinyparis")).toThrow(/not a world/);
     expect(HOME_URL).toBe("/");
   });
 
