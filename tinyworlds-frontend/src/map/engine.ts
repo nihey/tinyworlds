@@ -24,7 +24,7 @@ import {
   type SightShape,
 } from "./sights";
 import { WindowLights } from "./window-lights";
-import { levelForScale, Pyramid, tileKey } from "./tiles";
+import { levelForScale, loadsAtOnce, Pyramid, tileKey, type ConnectionHint } from "./tiles";
 
 /**
  * The map engine: a plain class that owns two canvases and the view. React never
@@ -72,6 +72,8 @@ export interface EngineEvents {
   view: (view: Readonly<ViewState>) => void;
   /** once the view has stopped moving */
   settle: (view: Readonly<ViewState>) => void;
+  /** once, the first time every tile of the view is in (or has failed) */
+  drawn: () => void;
   /** the neighbourhood under the pointer changed (lines on only) */
   hood: (name: string | null) => void;
   /** the lit sight changed: hovered, pinned (a click or a tap), or none */
@@ -118,7 +120,6 @@ interface Wanted {
   dist: number;
 }
 
-const MAX_LOADS = 6;
 const FADE_MS = 180;
 const STALE_MS = 700; // a download nobody has asked for in this long is cancelled
 const SETTLE_MS = 220;
@@ -189,6 +190,12 @@ export class MapEngine {
   private readonly tiles = new Map<string, Tile>();
   private readonly tries = new Map<string, number>();
   private inflight = 0;
+  private readonly maxLoads = loadsAtOnce(
+    (navigator as { connection?: ConnectionHint }).connection,
+  );
+  /** whether the view still waits for a tile, as of the last frame drawn */
+  private waiting = true;
+  private wasDrawn = false;
 
   // motion
   private inertia: { vx: number; vy: number } | null = null;
@@ -249,6 +256,7 @@ export class MapEngine {
   private readonly listeners: { [K in keyof EngineEvents]: Set<EngineEvents[K]> } = {
     view: new Set(),
     settle: new Set(),
+    drawn: new Set(),
     hood: new Set(),
     sight: new Set(),
   };
@@ -669,6 +677,7 @@ export class MapEngine {
       this.drawMarks(now);
       this.pump(now);
       this.evict();
+      this.emitDrawn();
     }
     this.emitView();
 
@@ -725,6 +734,17 @@ export class MapEngine {
     }
   }
 
+  /** Whether every tile of the first view has come: what can wait for the map starts then. */
+  get drawn(): boolean {
+    return this.wasDrawn;
+  }
+
+  private emitDrawn(): void {
+    if (this.wasDrawn || this.waiting) return;
+    this.wasDrawn = true;
+    for (const listener of this.listeners.drawn) listener();
+  }
+
   private emitView(): void {
     const v = this.view;
     const l = this.lastEmitted;
@@ -768,6 +788,7 @@ export class MapEngine {
     const devY = (my: number) => Math.round((my - v.top) * s);
     const span = pyramid.span(z);
     let fading = false;
+    this.waiting = false;
     this.wanted.length = 0;
 
     for (let ty = range.ty0; ty <= range.ty1; ty++) {
@@ -789,6 +810,7 @@ export class MapEngine {
           tile = undefined;
         }
         let alpha = 0;
+        if (!tile || tile.state === "loading") this.waiting = true;
         if (tile) {
           tile.usedFrame = this.frameNo;
           tile.wantedAt = now;
@@ -925,7 +947,7 @@ export class MapEngine {
     if (this.wanted.length === 0) return;
     this.wanted.sort((a, b) => a.dist - b.dist);
     for (const w of this.wanted) {
-      if (this.inflight >= MAX_LOADS) break;
+      if (this.inflight >= this.maxLoads) break;
       this.load(w.z, w.tx, w.ty, now, false);
     }
   }

@@ -600,7 +600,7 @@ deploy_api() {
   dokploy_deploy "$API_DEPLOY_WEBHOOK" "deploy/deploy.sh release $(git -C "$ROOT" rev-parse --short HEAD)" || return
   echo "API: redeploying; waiting for the new one to answer"
   while ((SECONDS - asked < 900)); do
-    sleep 10
+    sleep "${API_POLL:-10}"
     up="$(api_uptime "$endpoint")"
     if [[ -n "$up" ]] && ((up < SECONDS - asked)); then
       fresh=$((fresh + 1))
@@ -616,9 +616,47 @@ deploy_api() {
   return 1
 }
 
+install_frontend() {
+  [[ -d "$FRONTEND/node_modules" ]] || (cd "$FRONTEND" && npm ci --no-audit --no-fund)
+}
+
+# Waits for the API deploy that API_GATE names, when there is one (release_both): a file that
+# says "ok" once the new API answers, or "failed". Fails when the API did.
+wait_for_api() {
+  [[ -n "${API_GATE:-}" ]] || return 0
+  [[ -s "$API_GATE" ]] || echo "Waiting for the API before the front page is built"
+  while [[ ! -s "$API_GATE" ]]; do sleep 1; done
+  [[ "$(<"$API_GATE")" == ok ]] && return 0
+  echo "The API was not deployed, so nor are the viewers, which may count on it." >&2
+  return 1
+}
+
+# Deploys the API and the viewers of <commit> together: the maps are built while the API is on
+# its way (its host may keep it waiting for minutes), and what may count on the new API waits for
+# it (wait_for_api): the front page's build, which bakes in what the API says, and every upload.
+# Whatever becomes of the viewers, the API's own deploy is seen to its end and recorded.
+release_both() {
+  local head="$1" gate api_job status=0
+  gate="$(mktemp -d)"
+  (
+    # set -e does not reach inside an `if`: each step is checked
+    result=failed
+    if deploy_api && set_deployed api "$head"; then result=ok; fi
+    # whole or not there: the other side reads it as soon as it has something in it
+    echo "$result" >"$gate/result.tmp"
+    mv "$gate/result.tmp" "$gate/result"
+  ) &
+  api_job=$!
+  { install_frontend && API_GATE="$gate/result" "$ROOT/deploy/deploy.sh" all --no-data; } || status=$?
+  wait "$api_job" || status=$?
+  [[ "$(<"$gate/result")" == ok ]] || status=1
+  rm -rf "$gate"
+  return "$status"
+}
+
 # Deploys what this tree (a commit of main) has and the server does not, as deployed/api and
-# deployed/viewers say: the API first, then the viewers, which may count on it. A part whose
-# deploy fails keeps its old record, so the next release tries it again.
+# deployed/viewers say. The viewers may count on the API, so they never go up before it. A part
+# whose deploy fails keeps its old record, so the next release tries it again.
 release() {
   local everything="$1" fresh_home="$2" head api_at viewers_at at api=0 viewers=0
   if ! tree_is_main; then
@@ -641,27 +679,27 @@ release() {
   if ((api)); then echo "  API: to deploy (the server's is from ${api_at:-an unknown commit})"; else echo "  API: up to date"; fi
   if ((viewers)); then echo "  viewers: to deploy (the server's are from ${viewers_at:-an unknown commit})"; else echo "  viewers: up to date"; fi
 
+  if ((api)) && [[ -z "${API_DEPLOY_WEBHOOK:-}" ]]; then
+    echo "The API changed but API_DEPLOY_WEBHOOK is not set: not deploying it, nor the viewers." >&2
+    return 1
+  fi
+  if ((api && viewers)); then
+    release_both "$head"
+    return
+  fi
   if ((api)); then
-    if [[ -z "${API_DEPLOY_WEBHOOK:-}" ]]; then
-      echo "The API changed but API_DEPLOY_WEBHOOK is not set: not deploying it, nor the viewers." >&2
-      return 1
-    fi
     deploy_api
     set_deployed api "$head"
   fi
   if ((viewers)); then
-    if [[ ! -d "$FRONTEND/node_modules" ]]; then
-      (cd "$FRONTEND" && npm ci --no-audit --no-fund)
-    fi
+    install_frontend
     # it records deployed/viewers itself, once every viewer is up
     "$ROOT/deploy/deploy.sh" all --no-data
   elif [[ -n "$fresh_home" ]]; then
     # the hall of fame is baked into the front page from what the API says when it is built: a
     # name or a link added since is on the page at once (it asks the API when it opens), and in
     # its HTML, for what reads a page without running it, once the front page is built again
-    if [[ ! -d "$FRONTEND/node_modules" ]]; then
-      (cd "$FRONTEND" && npm ci --no-audit --no-fund)
-    fi
+    install_frontend
     echo "  front page: built again, so its hall of fame is today's"
     "$ROOT/deploy/deploy.sh" home
   fi
@@ -765,7 +803,10 @@ if [[ "$MODE" != "--data" && "$MODE" != "--walk" ]]; then
   # its viewers come from (and the next release rebuilds them all)
   tree_is_main || set_deployed viewers ""
   if [[ "$TARGET" == "all" ]]; then
-    build_all "$JOBS" "${TARGETS[@]}"
+    # the maps ask the API nothing as they are built; the front page bakes in what it says
+    build_all "$JOBS" "${WORLDS[@]}"
+    wait_for_api
+    build_all 1 home
   else
     # one target: its build log goes straight to the terminal
     build_in "$TARGET" "$WORK/$TARGET"

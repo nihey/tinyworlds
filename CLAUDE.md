@@ -571,9 +571,11 @@ it does not know, and the site then falls back to its payment link. Details in
 
 - `./dev.sh [world]` opens tmux with the viewer's dev server, the API and a pipeline shell.
 - The pipeline is run by hand (`npm run all -- --city <id>` in `tinyworlds-pipeline`).
+- **Every project's lint, types and tests run on a pull request and before a deploy**
+  (`.github/workflows/check.yml`): what does not pass does not go live.
 - **A push to `main` deploys itself** (`.github/workflows/deploy.yml` runs `deploy/deploy.sh
   release`): the API, through its host's deploy webhook, when `tinyworlds-api/` changed, waiting
-  until the new one answers; then every viewer and the front page, without map data, when
+  until the new one answers (the maps are built meanwhile); then every viewer and the front page, without map data, when
   `tinyworlds-frontend/` or `deploy/` changed. The server keeps which commit each part came from
   (`deployed/api`, `deployed/viewers`), so a failed or skipped run is made up by the next one
   (or the daily one). Nothing of where it goes is in the workflow: it reads the repository's

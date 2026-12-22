@@ -30,7 +30,12 @@ permissions:
   contents: read
 
 jobs:
+  # every project's lint, types and tests: what does not pass is not deployed
+  check:
+    uses: ./.github/workflows/check.yml
+
   deploy:
+    needs: check
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 45

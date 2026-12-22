@@ -783,7 +783,7 @@ links show only with an API.
 ## The engine (`src/map/engine.ts`)
 
 `MapEngine` is a plain class that owns two canvases and the view. React never re-renders per
-frame: components call methods and subscribe with `engine.on("view" | "settle" | "hood", fn)`.
+frame: components call methods and subscribe with `engine.on("view" | "settle" | "drawn" | "hood", fn)`.
 `requestAnimationFrame` only runs while something is moving, fading or animated.
 
 - **Tiles canvas** (`.map-tiles`): the pixel-art tiles, then _scene layers_. Sits under the
@@ -793,9 +793,13 @@ frame: components call methods and subscribe with `engine.on("view" | "settle" |
 - View = centre in map px + `scale` (CSS px per map px). `scale ≥ 1` draws level 0 with smoothing
   off (chunky pixels, up to `manifest.maxScale`); below 1 it draws level
   `floor(log2(1 / (scale · min(dpr, 2))))` smoothed.
-- Loading: nearest to the centre first, 6 at once, stale downloads aborted, LRU cache sized to the
-  screen, 180 ms fade-in. While a tile loads its children or a coarser ancestor stand in; the
-  coarsest level is preloaded and pinned.
+- Loading: nearest to the centre first, 16 at once (6 where the browser reports a slow or metered
+  link: `loadsAtOnce`, `src/map/tiles.ts`; over HTTP/2 the round trip is the limit, not the count),
+  stale downloads aborted, LRU cache sized to the screen, 180 ms fade-in. While a tile loads its
+  children or a coarser ancestor stand in; the coarsest level is preloaded and pinned.
+- The first view's tiles come before the indexes: `places.json`, `hoods.json` and `sights.json`
+  wait for the engine's `drawn` (every tile of the first view in, or failed), 3 s at the most
+  (`afterTiles`, `src/map/after-tiles.ts`). Opening the search box asks for the places at once.
 
 Sprites ("life on the map") go in a scene layer. The context arrives in **map space** (1 unit =
 1 native map px, smoothing off), so a sprite drawn at a projected point lines up with the tiles at
@@ -841,8 +845,8 @@ lights up under the mouse: the rest of the map dims (`rgba(12, 14, 16, 0.58)` ov
 outline cut out), a 2 px line of the accent runs round it, and a sign beside its top says what
 it is (type · context line, name), the opening of its Wikipedia article and "Read on Wikipedia".
 
-- **Data.** `sights.json` (outlines in map px) is asked for once the map has settled (or after
-  1.5 s), never before; `sights.<locale>.json` the first time a building lights up, and again
+- **Data.** `sights.json` (outlines in map px) is asked for once the first view is drawn (or after
+  3 s), never before; `sights.<locale>.json` the first time a building lights up, and again
   when the language changes. A world without `sights` never asks; a missing file is no spotlight
   and no error (`loadSights`, `loadSightTexts`: a 404 is "none").
 - **Hit-testing** (`sightAt`): the outline holding the pointer, even-odd; of two, the one whose

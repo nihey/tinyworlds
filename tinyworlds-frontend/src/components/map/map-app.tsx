@@ -24,6 +24,7 @@ import { prefsStore, type MapView } from "@/lib/prefs";
 import { quizKey } from "@/lib/quiz";
 import { cn } from "@/lib/utils";
 import { textsFor } from "@/lib/sight-sign";
+import { afterTiles } from "@/map/after-tiles";
 import {
   dataUrl,
   loadHoods,
@@ -83,6 +84,8 @@ export function MapApp() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [placesFailed, setPlacesFailed] = useState(false);
+  // asks for the places at once, once there is a map to ask for: the search box was opened
+  const wantPlacesRef = useRef<() => void>(() => {});
   // whether this world has outlines to draw: known once hoods.json is in, and some have none
   const [hasHoods, setHasHoods] = useState(false);
   // the buildings that light up, the one lit now, and what Wikipedia says in the loaded language
@@ -157,6 +160,8 @@ export function MapApp() {
     if (!canvas || !marks) return;
     const abort = new AbortController();
     let started: MapEngine | null = null;
+    // what waits for the first view's tiles (afterTiles), dropped with the map
+    const waiting: { cancel: () => void }[] = [];
     setMapView(view);
 
     // turned to the street grid, the walk's version is in the world's own manifest: asked at
@@ -194,21 +199,30 @@ export function MapApp() {
               .catch(() => {});
         }
 
-        // the map is usable without these; search and lines arrive when they arrive
-        loadPlaces(manifest.indexes, abort.signal)
-          .then((loaded) => {
-            if (!abort.signal.aborted) setPlaces(loaded);
-          })
-          .catch(() => {
-            if (!abort.signal.aborted) setPlacesFailed(true);
-          });
-        loadHoods(manifest.indexes, abort.signal)
-          .then((hoods) => {
-            if (abort.signal.aborted) return;
-            live.setHoods(hoods);
-            setHasHoods(hoods.length > 0);
-          })
-          .catch(() => {});
+        // the map is usable without these, and the first view's tiles come before them: the
+        // search index and the outlines are half a megabyte that would share their connection
+        const places = afterTiles(live, () => {
+          loadPlaces(manifest.indexes, abort.signal)
+            .then((loaded) => {
+              if (!abort.signal.aborted) setPlaces(loaded);
+            })
+            .catch(() => {
+              if (!abort.signal.aborted) setPlacesFailed(true);
+            });
+        });
+        wantPlacesRef.current = places.now;
+        waiting.push(
+          places,
+          afterTiles(live, () => {
+            loadHoods(manifest.indexes, abort.signal)
+              .then((hoods) => {
+                if (abort.signal.aborted) return;
+                live.setHoods(hoods);
+                setHasHoods(hoods.length > 0);
+              })
+              .catch(() => {});
+          }),
+        );
         loadLife(manifest.indexes, abort.signal)
           .then((life) => {
             if (!abort.signal.aborted) createLife(live, life);
@@ -216,22 +230,18 @@ export function MapApp() {
           .catch(() => {});
         // the outlines of the buildings that light up: once the map is drawn, never before it
         if (WORLD.sights) {
-          let asked = false;
-          const ask = () => {
-            if (asked || abort.signal.aborted) return;
-            asked = true;
-            offSettle();
-            loadSights(manifest.indexes, abort.signal)
-              .then((list) => {
-                if (abort.signal.aborted) return;
-                // under the walk no building lights up: they will when it closes
-                if (!walkingRef.current) live.setSights(list);
-                setSights(list);
-              })
-              .catch(() => {});
-          };
-          const offSettle = live.on("settle", ask);
-          setTimeout(ask, 1500);
+          waiting.push(
+            afterTiles(live, () => {
+              loadSights(manifest.indexes, abort.signal)
+                .then((list) => {
+                  if (abort.signal.aborted) return;
+                  // under the walk no building lights up: they will when it closes
+                  if (!walkingRef.current) live.setSights(list);
+                  setSights(list);
+                })
+                .catch(() => {});
+            }),
+          );
         }
       } catch (error) {
         if (abort.signal.aborted) return;
@@ -249,6 +259,8 @@ export function MapApp() {
 
     return () => {
       abort.abort();
+      wantPlacesRef.current = () => {};
+      for (const { cancel } of waiting) cancel();
       started?.destroy();
     };
   }, [attempt, view, walkingRef]);
@@ -594,6 +606,7 @@ export function MapApp() {
             onQueryChange={setQuery}
             onChoose={choosePlace}
             onClear={clearPin}
+            onOpen={() => wantPlacesRef.current()}
             inputRef={searchRef}
             className="sign-in fixed top-(--edge-t) right-(--edge-r) left-(--edge-l) sm:right-auto sm:w-[25rem]"
             style={delay(60)}
