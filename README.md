@@ -124,7 +124,7 @@ All five maps have Street Walk. Drop the walker on a street to explore it on foo
 | Path | What |
 |------|------|
 | `tinyworlds-pipeline/` | TypeScript CLI: downloads the data, builds the scene, renders the tiles and indexes |
-| `tinyworlds-frontend/` | Next.js 16 static site: the map viewer (one build per city) and the front page |
+| `tinyworlds-frontend/` | Next.js 16 static site: the map viewer (one build, a page per city) and the front page |
 | `tinyworlds-api/` | NestJS + GraphQL + Prisma: donations, per-city funding milestones, each world's visits, the donation funnel for admins, benefactors and the links they show, and the mails to donors |
 | `tinyworlds-videos/` | HyperFrames: the front page's loops, city flyovers, the showcase film and a tour of tinywesteros, all from the real tiles and viewer |
 | `deploy/` | nginx config and the deploy script (which also tells a newly built city's donors) |
@@ -143,7 +143,7 @@ npm run cli -- --city tinynyc walk   # New York's street walk (the squares to wa
 # 2. look at it
 cd ../tinyworlds-frontend
 npm install
-NEXT_PUBLIC_WORLD=tinynyc npm run dev      # http://localhost:3000
+npm run dev                                # http://localhost:3000/tinynyc/
 ```
 
 The API is only needed for the donation milestones, the visits on the front page's cards and
@@ -214,8 +214,8 @@ variables:
 |----------|-------|---------|---------|
 | `TINY_CITY` / `--city` | pipeline | `tinynyc` | which city to draw |
 | `OVERTURE_RELEASE` | pipeline | `2026-10-21.0` | Overture Maps release to read |
-| `NEXT_PUBLIC_WORLD` | frontend | `tinynyc` | which world to build, or `home` for the front page |
-| `NEXT_PUBLIC_BASE_PATH` | frontend | empty | sub-path the build is served under (`/tinynyc`) |
+| `NEXT_PUBLIC_TARGET` | frontend | `maps` | what to build: `maps`, every world, or `home`, the front page |
+| `NEXT_PUBLIC_BASE_PATH` | frontend | empty | sub-path the whole site is served under, if any |
 | `NEXT_PUBLIC_API_URL` | frontend | unset | the API's GraphQL endpoint for live weather and milestones |
 | `DATABASE_URL`, `STRIPE_*` | api | — | see `tinyworlds-api/.env.example` |
 | `ADMIN_EMAILS` | api | empty | who may sign in to the admin pages |

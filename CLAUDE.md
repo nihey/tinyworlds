@@ -45,7 +45,7 @@ such strings before every commit.
 ```
 tinyworlds/
 ├── tinyworlds-pipeline/   # TypeScript ESM CLI: open data → isometric pixel-art tiles + indexes
-├── tinyworlds-frontend/   # Next.js 16 static export: the map viewer (one build per world), the front page, `/admin/` and `/me/`
+├── tinyworlds-frontend/   # Next.js 16 static export: the map viewer (one build, a page per world), the front page, `/admin/` and `/me/`
 ├── tinyworlds-api/        # NestJS + GraphQL + Prisma: donations, per-city funding milestones, the donation funnel (admins), benefactors, their links and donors' own page (`/me/`), and the mails (sign-in, thank-you, a city is built)
 ├── tinyworlds-videos/     # HyperFrames: the front page's card loops and hero, city flyovers, the showcase film, a tour of tinywesteros, the recap film
 ├── deploy/                # nginx config, deploy script, .env.example
@@ -188,8 +188,8 @@ Each sub-project has its own `CLAUDE.md`.
 
 - **The pipeline is a CLI, not a BullMQ worker.** It follows the worker conventions that apply
   (TypeScript ESM, Commander.js entry point, swappable data-source providers) but has no queue.
-- **The frontend is a static export** (`output: "export"`), one build per world under
-  `/<world>` plus one for the front page. No server components fetch at request time; Apollo
+- **The frontend is a static export** (`output: "export"`) of two builds: the maps, a page per world
+  at `/<world>/` with their scripts in `/maps/_next/`, and the front page. No server components fetch at request time; Apollo
   Client is used only where the API is (the Donate dialog, the front page's milestones).
 - **No accounts for visitors.** What the site calls for them is public and throttled. Auth
   exists for admins and for donors (who sign in to see the cities they helped build, or to
@@ -229,7 +229,7 @@ Each sub-project has its own `CLAUDE.md`.
    and the release refuse a world that has none.
 
 The id is `tiny` + a short city code; it is the pipeline's `--city`, the viewer's
-`NEXT_PUBLIC_WORLD`, the data folder and the URL path.
+registry entry, the data folder and the URL path.
 
 ## Data contract (pipeline → viewer)
 
@@ -585,10 +585,10 @@ it does not know, and the site then falls back to its payment link. Details in
   manifest; a world whose file says `walk: true` is incomplete without `walk/walk.json`, here or
   on the server; a walk that is not whole or not stamped with its own version is refused, and
   `--walk` and `--index` refuse a manifest that differs from the server's in more than what they
-  send); `deploy/deploy.sh <world | home>` builds a viewer and rsyncs it (and the
-  world's data) to the web server; `deploy/deploy.sh all [--parallel[=N] | --serial]
-  [--no-data]` checks and builds every world in the viewer's registry and the front page, and
-  uploads only if all of them built. A build from a tree that lacks what the server runs is
+  send); `deploy/deploy.sh <world | home>` builds the maps (or the front page) and rsyncs that
+  world's page (and its data) to the web server; `deploy/deploy.sh all [--parallel[=N] |
+  --serial] [--no-data]` checks every world in the viewer's registry, builds the maps and the
+  front page, and uploads only if both built. A build from a tree that lacks what the server runs is
   refused. Uploads use rsync alone, with a key that can do nothing else. After uploading a world
   it runs the API's announce command in the API's container (through `ANNOUNCE_HOST`, a key
   that may run only that, or a shell and `API_SERVICE`), which mails a newly built city's

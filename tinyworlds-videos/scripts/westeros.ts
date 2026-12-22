@@ -31,8 +31,8 @@ import { ROOT, loadWorld } from "./lib/world.js";
  *
  *   npm run westeros -- stills 0 2.9 10.5 …   look before filming: the take's picture at those seconds
  *   npm run westeros -- take --only 9 10.6     film those seconds only, to tour-part.mp4
- *   npm run westeros -- take       film the take (VIEWER_URL, a dev server started with
- *                                  NEXT_PUBLIC_WORLD=tinywesteros) → westeros/assets/takes/
+ *   npm run westeros -- take       film the take (VIEWER_URL, on a dev server of the
+ *                                  maps) → westeros/assets/takes/
  *   npm run westeros -- render [draft | looks | delivery]
  *                                  render the film → out/westeros/tinywesteros.mp4, and a
  *                                  lighter copy to post beside it
@@ -117,7 +117,7 @@ async function stage(): Promise<{
   camAt(t: number): Cam;
   regionsAt(t: number): boolean;
 }> {
-  const url = process.env.VIEWER_URL ?? "http://localhost:3000/";
+  const url = process.env.VIEWER_URL ?? "http://localhost:3000/tinywesteros/";
   const { browser, page } = await openStage(url, MAP_CLOCK_START - (WARM_UP * 1000) / FPS);
   const places = [OPENING, ...STOPS];
   const world = await page.evaluate(

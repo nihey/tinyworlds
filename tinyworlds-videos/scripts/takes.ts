@@ -25,13 +25,13 @@ import { ROOT } from "./lib/world.js";
 /**
  * Film what the showcase film is made of, from the real site running locally:
  *
- *   npm run takes -- main   one continuous take of the New York map (VIEWER_URL, a dev server
- *                           started with NEXT_PUBLIC_WORLD=tinynyc): out from the Empire State
+ *   npm run takes -- main   one continuous take of the New York map (VIEWER_URL, on a dev server
+ *                           of the maps): out from the Empire State
  *                           Building's crown to the whole city, the five boroughs outlined one
  *                           by one, a search typed into the viewer's own sign, its flight to
  *                           the Statue of Liberty, a ferry coming in, and out again.
  *                           `--until <seconds>` films only the start, to main-part.mp4.
- *   npm run takes -- page   the front page (HOME_URL, NEXT_PUBLIC_WORLD=home), whole, as one
+ *   npm run takes -- page   the front page (HOME_URL, NEXT_PUBLIC_TARGET=home), whole, as one
  *                           still, with where its pictures are, for the film to bring to life.
  *
  * Both land in film/assets/takes/ (not committed) with a .json beside them: the moments and the
@@ -80,7 +80,7 @@ interface Engine {
 type Viewer = Window & { tinyworld: Engine };
 
 async function main(): Promise<void> {
-  const url = process.env.VIEWER_URL ?? "http://localhost:3000/";
+  const url = process.env.VIEWER_URL ?? "http://localhost:3000/tinynyc/";
   const { browser, page } = await openStage(url, MAP_CLOCK_START - (WARM_UP * 1000) / FPS);
   const world = await page.evaluate(() => {
     const engine = (window as unknown as Viewer).tinyworld;

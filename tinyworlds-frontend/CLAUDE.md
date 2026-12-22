@@ -20,11 +20,11 @@ build carries the admin pages (`/admin/`) where signed-in admins read it.
 ## Commands
 
 ```bash
-npm run dev          # http://localhost:3000, world tinynyc, data from public/data/tinynyc
-NEXT_PUBLIC_WORLD=tinyrao npm run dev
-NEXT_PUBLIC_WORLD=home NEXT_PUBLIC_CARDS_BASE=/og npm run dev   # the front page
-npm run build        # static export → out/
-npm run preview      # serve out/ under NEXT_PUBLIC_BASE_PATH, like production (port 4173)
+npm run dev          # the maps: http://localhost:3000/tinynyc/, /tinyrao/, …; data from public/data/<world>
+NEXT_PUBLIC_TARGET=home NEXT_PUBLIC_CARDS_BASE=/og npm run dev   # the front page, http://localhost:3000/
+npm run build        # static export → out/ (every map; with NEXT_PUBLIC_TARGET=home the front page)
+npm run check-maps   # after a maps build: every page in out/ has its own world's words
+npm run preview      # serve out/ like production, with the data in public/data (port 4173)
 npm run lint         # eslint + prettier --check      (lint:fix to fix)
 npm run typecheck    # next typegen (route types such as LayoutProps) + tsc
 npm test             # vitest
@@ -36,9 +36,9 @@ npm run stills       # public/loops/: the front page's pictures at its sizes, an
 
 | Variable                                                      | Default                    | Meaning                                                                                                                   |
 | ------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_WORLD`                                           | `tinynyc`                  | the build target: a world id, or `home` for the front page; anything else fails the build                                 |
-| `NEXT_PUBLIC_BASE_PATH`                                       | empty                      | sub-path the build is served under (`/tinyrao`; empty for `home`)                                                         |
-| `NEXT_PUBLIC_DATA_BASE`                                       | `<base path>/data/<world>` | URL prefix of the world's data folder (`/tinyrao/data`)                                                                   |
+| `NEXT_PUBLIC_TARGET`                                          | `maps`                     | the build: `maps`, every world, or `home`, the front page and the pages beside it; anything else fails the build          |
+| `NEXT_PUBLIC_BASE_PATH`                                       | empty                      | sub-path the whole site is served under, if any                                                                           |
+| `NEXT_PUBLIC_DATA_BASE`                                       | `<base path>/data/{world}` | URL prefix of a world's data folder, `{world}` being its id (`/{world}/data`)                                             |
 | `NEXT_PUBLIC_SITE_URL`                                        | unset                      | site origin, for share cards; unset = text-only card                                                                      |
 | `NEXT_PUBLIC_ANALYTICS_SRC` / `NEXT_PUBLIC_ANALYTICS_SITE_ID` | unset                      | tracker script URL and site id; unset = no analytics                                                                      |
 | `NEXT_PUBLIC_GTM_ID`                                          | unset                      | Google Tag Manager container id (`GTM-XXXXXXX`); unset = nothing from Google is loaded                                    |
@@ -54,11 +54,12 @@ npm run stills       # public/loops/: the front page's pictures at its sizes, an
 Production builds:
 
 ```bash
-NEXT_PUBLIC_WORLD=tinyrao NEXT_PUBLIC_BASE_PATH=/tinyrao NEXT_PUBLIC_DATA_BASE=/tinyrao/data \
+# → every map: out/<world>/, their scripts in out/_next/ (served at /maps/_next/)
+NEXT_PUBLIC_DATA_BASE='/{world}/data' \
 NEXT_PUBLIC_SITE_URL=https://example.com NEXT_PUBLIC_API_URL=/api/graphql \
 NEXT_PUBLIC_DONATE_URL=https://donate.stripe.com/test_example npm run build
 
-NEXT_PUBLIC_WORLD=home NEXT_PUBLIC_SITE_URL=https://example.com npm run build   # → the site root
+NEXT_PUBLIC_TARGET=home NEXT_PUBLIC_SITE_URL=https://example.com npm run build   # → the site root
 ```
 
 Analytics (`src/components/analytics.tsx`) is optional and env-driven: no tracker URL, site id
@@ -117,21 +118,23 @@ writes; a picture without its copies keeps its original (`NEXT_PUBLIC_STILLS`).
 
 ```
 src/
-├── app/                 # layout (fonts, metadata, theme script, accent), globals.css, and two
-│                        # pages: page.map.tsx (a world) and page.home.tsx (the front page);
+├── app/                 # globals.css and two sets of pages: [world]/{layout,page}.map.tsx (the
+│                        # maps) and layout.home.tsx, page.home.tsx (the front page). Both layouts
+│                        # are components/site-shell.tsx (fonts, metadata, theme script, accent);
 │                        # admin/page.home.tsx: the admin pages, in the front page's build only;
 │                        # lists/leave/page.home.tsx: what a mail's leave link opens;
 │                        # not-found.home.tsx: the site's 404.html (an address that leads nowhere);
 │                        # hall-of-fame/page.home.tsx and hall-of-fame/[city]/page.home.tsx:
 │                        # the hall of fame and a city's own, likewise; terms/page.home.tsx and
 │                        # privacy/page.home.tsx: the terms of service and the privacy policy
-├── site.ts              # what this build is (world or front page): id, name, home language,
+├── site.ts              # what a page is (`siteOf`: a world or the front page): id, name, home language,
 │                        # accent, GITHUB_URL, CONTACT_EMAIL, TERMS_URL, PRIVACY_URL, where the
 │                        # worlds and their cards are
 ├── legal/               # the terms' and the privacy policy's texts, in the three languages
 │                        # (terms.ts, privacy.ts; types.ts, parts.ts: their links), the date
 │                        # (updated.ts) and the pages' metadata
-├── worlds/              # one config per world + index.ts (`WORLDS`, `WORLD`, `IS_HOME`)
+├── worlds/              # one config per world + index.ts (`WORLDS`, `worldOf`, `IS_HOME`) and
+│                        # current.ts (`currentWorld`: the open page's, in the browser only)
 ├── i18n/                # the interface's words: types.ts (the contract), en.ts, pt-BR.ts,
 │                        # es-ES.ts, locale.ts (which language), index.ts (`localeStore`)
 ├── map/                 # the engine and everything pure: no React in here
@@ -216,9 +219,20 @@ src/
 
 ## Targets: worlds and the front page
 
-- `next.config.ts` makes exactly one of `page.map.tsx` / `page.home.tsx` a page (through
-  `pageExtensions`), by `NEXT_PUBLIC_WORLD`. So the front page ships no map engine and a map
-  ships no front page. Do not import one from the other.
+- **Two builds**, by `NEXT_PUBLIC_TARGET`: `maps` (every world, one page each,
+  `app/[world]/`) and `home`. `next.config.ts` makes only the `*.map.tsx` or the `*.home.tsx`
+  files pages and layouts (through `pageExtensions`). So the front page ships no map engine and a
+  map ships no front page. Do not import one from the other.
+- **There is no world for the build as a whole.** A component asks for its page's:
+  `useWorld()`, `useSite()` (`components/site-provider.tsx`; `site-shell.tsx` provides it). Code
+  that is not a component and only runs in the browser asks `currentWorld()`, `currentSite()`
+  (`worlds/current.ts`), which read `<html data-world>` and **throw while a page is prerendered**:
+  a world picked by default there would be baked into every other world's page. So never read them
+  at the top of a module, and pass a world in where a function can take one. `npm run check-maps`
+  reads the build and compares each page's words with its world's; `deploy.sh` runs it.
+- **The maps share their scripts**, at `/maps/_next/` (`assetPrefix`): going from one map to
+  another downloads the page and the data only. They are a folder apart from the front page's
+  `/_next/` because each deploy sweeps its own old ones.
 - **An address that leads nowhere** gets the front page's `404.html` (`app/not-found.home.tsx`,
   `components/home/not-found-page.tsx`; `error_page` in `deploy/nginx.conf`, still a 404,
   `noindex`). A world's address is easy to guess, so the page reads it (`guessAddress` in
@@ -231,9 +245,10 @@ src/
 - **`src/worlds/`** is the registry: `WORLDS` lists every world in the order the front page shows
   them. Adding a world = one file there, one entry in `WORLDS`, a data set and a share card
   (`public/og/<id>.jpg`); the front page, the build check and the tests follow.
-- **`src/site.ts`** answers "what is this build" for code that is not about a map (settings,
-  language, analytics, donations): `SITE_ID` is the world id or `"home"`. On the front page
-  `WORLD` is only a stand-in (the default world) that nothing shows: use `site.ts` there.
+- **`src/site.ts`** answers "what is this page" for code that is not about a map (settings,
+  language, analytics, donations): a `Site`, whose `id` is the world's or `"home"` (`HOME`). On
+  the front page `useWorld()` is only a stand-in (the default world) that nothing shows: use
+  `useSite()`, or `HOME` and `HOME_SITE` in what only the front page has.
 - **The front page** (`components/home/landing.tsx`) opens with a wordmark and links to the
   catalogue and funding. The split panorama leads to the site figures, funding list, searchable
   catalogue (`world-catalogue.tsx`), benefactors, open source, and the footer. `#cities` opens the
@@ -338,7 +353,7 @@ src/
   names another world, in any of the interface's languages and typed loosely ("Winterfell",
   "Invernalia", "kingslanding", "dall"), adds "Open the Winterfell map" to the results, in that
   world's colours, ranked among the places by how well its name matches (a whole name comes
-  before places that only start with the query). Choosing it leaves for that world's own build.
+  before places that only start with the query). Choosing it leaves for that world's own page.
   So the map of Westeros leads to the detailed Winterfell and King's Landing, and they back to
   it; any map leads to any city by its name. At most two, from three letters; never the map
   it is on. Analytics hook: `explore_more`, as the banner.
@@ -377,7 +392,7 @@ src/
   `es-ES`), else English; the settings panel can override it (`prefs.lang`, default `"auto"`).
 - **`useI18n()`** (`hooks/use-i18n.ts`) gives components `{ locale, t, copy }`: `t` is the
   dictionary, `copy` the world's own words in that language. It is a `useSyncExternalStore` whose
-  server snapshot is the site's **home language** (`WORLD.homeLocale`: pt-BR for tinyrao, es-ES
+  server snapshot is the site's **home language** (`homeLocale`: pt-BR for tinyrao, es-ES
   for tinyfte and tinyvlc, en-US for the others), so the static HTML hydrates cleanly
   and then switches. Code outside React
   (errors thrown while loading) uses `activeStrings()`.
@@ -418,7 +433,7 @@ src/
   still finds the arena first), and at the end of a name they do not make it another place
   ("Magic Kingdom Orlando Fl" is a copy of the Magic Kingdom). Only at the end: "New York
   Public Library" and "La Brea" keep their words. The fictional worlds have none.
-- **Accent.** `--taxi` / `--taxi-ink` are set on `<html>` from `SITE_ACCENT` (taxi yellow for
+- **Accent.** `--taxi` / `--taxi-ink` are set on `<html>` from the site's `accent` (taxi yellow for
   tinynyc and the front page, `#ff7a3d` for tinyrao, `#3ccfc0` for tinyorl, `#b9a2ff` for tinyfte,
   `#ffa62b` for tinyvlc, `#ff4fa3` for tinylas, `#55aaff` for tinylax, `#6ee05a` for tinydal,
   `#a56bff` for tinycvg, `#ffd447` for tinypit, `#5b7cfa` for tinyphl, `#ff6b57` for tinycos, `#45d993` for tinytkf, `#a9c7e8` for tinywinterfell, `#ea5257` for tinykingslanding, `#d9b45a` for
@@ -524,7 +539,7 @@ visit reached; `tinyworlds-api/CLAUDE.md` has the whole picture.
   (`crypto.randomUUID`) and kept in the tab's `sessionStorage` (`tinyworlds.visit`), shared by
   the front page and every world because they are one origin. No cookie, nothing kept between
   visits, and no visit at all where storage is blocked.
-- **What a page reports**, through `trackStep(step, SITE_ID, locale)`: `VISIT` when it opens
+- **What a page reports**, through `trackStep(step, site.id, locale)`: `VISIT` when it opens
   (`useFunnelVisit`, in the map and on the front page; this is also what each city's visits are
   counted from), `DONATE_OPENED` when the donate sign opens, `CHECKOUT_CANCELLED` when the
   checkout sends the donor back with `?donated=0`, and `CHECKOUT_STARTED` only for the plain

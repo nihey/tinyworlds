@@ -6,13 +6,20 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SESSION="tinyworlds"
 WORLD="${1:-tinynyc}"
+# the maps are one build, each at its own address; the front page is the other
+TARGET="NEXT_PUBLIC_TARGET=maps"
+ADDRESS="http://localhost:3000/$WORLD/"
+if [[ "$WORLD" == "home" ]]; then
+  TARGET="NEXT_PUBLIC_TARGET=home NEXT_PUBLIC_CARDS_BASE=/og"
+  ADDRESS="http://localhost:3000/"
+fi
 
 if tmux has-session -t "$SESSION" 2>/dev/null; then
   exec tmux attach -t "$SESSION"
 fi
 
 tmux new-session -d -s "$SESSION" -n dev -c "$ROOT/tinyworlds-frontend"
-tmux send-keys -t "$SESSION:dev.0" "NEXT_PUBLIC_WORLD=$WORLD NEXT_PUBLIC_API_URL=http://localhost:4000/api/graphql npm run dev" C-m
+tmux send-keys -t "$SESSION:dev.0" "$TARGET NEXT_PUBLIC_API_URL=http://localhost:4000/api/graphql npm run dev   # $ADDRESS" C-m
 tmux split-window -h -t "$SESSION:dev" -c "$ROOT/tinyworlds-api"
 tmux send-keys -t "$SESSION:dev.1" "docker compose up -d && npm run start:dev" C-m
 tmux split-window -v -t "$SESSION:dev.1" -c "$ROOT/tinyworlds-pipeline"
