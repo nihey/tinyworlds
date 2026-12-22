@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Build the viewer for one world (or the front page, or everything) and copy it, with its
+# Build the viewer and copy it, for one world (or the front page, or everything), with its
 # generated map data, to the web server. The server is a stock nginx serving a directory of
 # static files (see deploy/README.md), so nothing restarts: the files are simply replaced.
+#
+# There are two builds: the maps (every world at once, one page each) and the front page. The maps
+# share their scripts, which are served from a folder of their own (site/maps/_next/).
 #
 #   deploy/deploy.sh tinynyc             build + sync site and data
 #   deploy/deploy.sh tinyrao --no-data   skip the tiles (code-only change)
@@ -13,8 +16,8 @@
 #
 #   deploy/deploy.sh all [--parallel[=N] | --serial] [--no-data | --index | --data | --walk]
 #                                        every world in the viewer's registry, then the front
-#                                        page; builds and uploads 3 at a time (--parallel=N:
-#                                        N), or one at a time with --serial
+#                                        page; sends the data of 3 worlds at a time
+#                                        (--parallel=N: N), or of one with --serial
 #   deploy/deploy.sh check               only the checks `all` starts with
 #
 #   deploy/deploy.sh release [--everything] [--fresh-home]
@@ -28,8 +31,8 @@
 #
 # `all` first checks that every world in the registry (tinyworlds-frontend/src/worlds/index.ts)
 # is complete: its map data (on the server, for --no-data), its share card, its pipeline city and
-# its place in the docs. Then it builds every target, and uploads only once all of them have
-# built, so a failing build leaves the site as it was.
+# its place in the docs. Then it builds the maps and the front page, and uploads only once both
+# have built, so a failing build leaves the site as it was.
 #
 # Every build runs in a copy of the frontend of its own (node_modules hard-linked, public/data
 # left out), so builds can run side by side and the generated data is never moved.
@@ -256,25 +259,26 @@ dokploy_deploy() {
 
 base_path_of() { [[ "$1" == "home" ]] && echo "" || echo "/$1"; }
 
-# Builds one target in a copy of the frontend of its own, at <dir>; the site ends up in <dir>/out.
-# The copy leaves public/data out (the export would copy every tile, and the data is synced
-# separately) and hard-links node_modules, which takes a second.
+# Builds "maps" (every world) or "home" in a copy of the frontend of its own, at <dir>; the site
+# ends up in <dir>/out. The copy leaves public/data out (the export would copy every tile, and the
+# data is synced separately) and hard-links node_modules, which takes a second. The maps' build is
+# then read: each page must have its own world's words (npm run check-maps).
 build_in() {
-  local target="$1" dir="$2" base_path
-  base_path="$(base_path_of "$target")"
+  local target="$1" dir="$2"
   # each step checked: this runs inside an `if`, where `set -e` does not reach
   mkdir -p "$dir" || return
   rsync -a --exclude '/node_modules/' --exclude '/.next/' --exclude '/out/' \
     --exclude '/public/data/' --exclude '/.data-stash.*/' "$FRONTEND/" "$dir/" || return
   cp -al "$FRONTEND/node_modules" "$dir/node_modules" || return
-  (cd "$dir" && NEXT_PUBLIC_WORLD="$target" NEXT_PUBLIC_BASE_PATH="$base_path" \
-    NEXT_PUBLIC_DATA_BASE="$base_path/data" NEXT_PUBLIC_SITE_URL="${DEPLOY_URL:-}" \
+  (cd "$dir" && NEXT_PUBLIC_TARGET="$target" NEXT_PUBLIC_BASE_PATH="" \
+    NEXT_PUBLIC_DATA_BASE="/{world}/data" NEXT_PUBLIC_SITE_URL="${DEPLOY_URL:-}" \
     NEXT_PUBLIC_API_URL="${API_URL:-}" \
     NEXT_PUBLIC_ANALYTICS_SRC="${ANALYTICS_SRC:-}" NEXT_PUBLIC_ANALYTICS_SITE_ID="${ANALYTICS_SITE_ID:-}" \
     NEXT_PUBLIC_GTM_ID="${GTM_ID:-}" \
     NEXT_PUBLIC_DONATE_URL="${DONATE_URL:-}" NEXT_PUBLIC_DONATE_URL_PT="${DONATE_URL_PT:-}" \
     NEXT_PUBLIC_DONATE_URL_ES="${DONATE_URL_ES:-}" \
-    npm run build)
+    npm run build) || return
+  [[ "$target" != "maps" ]] || (cd "$dir" && npm run check-maps)
 }
 
 # Builds every target, <jobs> at a time, each with its own log; fails if any build did, after
@@ -282,7 +286,7 @@ build_in() {
 build_all() {
   local max="$1" target failed=()
   shift
-  if ((max == 1)); then echo "Building $# targets, one at a time"; else echo "Building $# targets, $max at a time"; fi
+  echo "Building $*"
   for target in "$@"; do
     while (($(jobs -rp | wc -l) >= max)); do wait -n || true; done
     (
@@ -362,11 +366,33 @@ upload_indexes() {
   rsync -a "$data/manifest.json" "$DEPLOY_HOST:$remote/" || return
 }
 
-# Copies one target to the server: its built site from <out> (unless mode is --data or --walk), and its
-# map data as the mode says. Every step is checked: uploads side by side run inside an `if`,
-# where `set -e` does not reach. --mkpath makes the folders a new world needs.
+# Sends the pages of the given worlds from the maps' build, all in one go. The scripts first: a
+# page never names one that is not there. The old scripts stay for now (sweep_maps): until its own
+# page is replaced, another world still runs on them. A world's folder is its page and its share
+# card, beside the data this leaves alone.
+upload_maps() {
+  local out="$WORK/maps/out" pages="$WORK/pages" world folders=()
+  for world in "$@"; do
+    mkdir -p "$pages/$world/og" || return
+    cp -al "$out/$world/." "$pages/$world/" || return
+    ln "$out/og/$world.jpg" "$pages/$world/og/$world.jpg" || return
+    folders+=("$pages/$world")
+  done
+  rsync -az --mkpath "$out/_next/" "$DEPLOY_HOST:$DEPLOY_DIR/site/maps/_next/" || return
+  rsync -az --delete --exclude '/*/data/' "${folders[@]}" "$DEPLOY_HOST:$DEPLOY_DIR/site/" || return
+  echo "Sent the pages of $*"
+}
+
+# Removes the maps' scripts that no page names any more: only once every world runs on this build.
+sweep_maps() {
+  rsync -az --delete "$WORK/maps/out/_next/" "$DEPLOY_HOST:$DEPLOY_DIR/site/maps/_next/"
+}
+
+# Copies to the server what one target has beside the maps' pages (upload_maps): a world's map
+# data, as the mode says, or the front page's build. Every step is checked: uploads side by side
+# run inside an `if`, where `set -e` does not reach. --mkpath makes the folders a new world needs.
 upload() {
-  local target="$1" out="$2" mode="$3" base_path site data progress="--info=stats1"
+  local target="$1" mode="$2" base_path site data out="$WORK/home/out" progress="--info=stats1"
   base_path="$(base_path_of "$target")"
   site="$DEPLOY_DIR/site$base_path"
   data="$FRONTEND/public/data/$target"
@@ -404,15 +430,12 @@ upload() {
   if [[ ( -z "$mode" || "$mode" == "--data" ) && "$target" != "home" && -d "$data/walk" ]]; then
     walk_ready "$target" "$data" || return
   fi
-  if [[ "$mode" != "--data" && "$mode" != "--walk" ]]; then
-    if [[ "$target" == "home" ]]; then
-      # the worlds live in folders beside the front page: replace its own files, delete nothing else
-      rsync -az --mkpath --delete "$out/_next/" "$DEPLOY_HOST:$site/_next/" || return
-      rsync -az --exclude '/_next/' "$out/" "$DEPLOY_HOST:$site/" || return
-    else
-      # the loops are the front page's own pictures: a world's folder does not carry them
-      rsync -az --mkpath --delete --exclude '/data/' --exclude '/loops/' "$out/" "$DEPLOY_HOST:$site/" || return
-    fi
+  if [[ "$target" == "home" && "$mode" != "--data" && "$mode" != "--walk" ]]; then
+    # the worlds live in folders beside the front page: replace its own files, delete nothing
+    # else. Its scripts before its pages, and the old ones out once no page names them
+    rsync -az --mkpath "$out/_next/" "$DEPLOY_HOST:$site/_next/" || return
+    rsync -az --exclude '/_next/' "$out/" "$DEPLOY_HOST:$site/" || return
+    rsync -az --delete "$out/_next/" "$DEPLOY_HOST:$site/_next/" || return
   fi
   if [[ "$target" != "home" ]]; then
     case "$mode" in
@@ -449,22 +472,27 @@ upload() {
   echo "Deployed $target${DEPLOY_URL:+ to $DEPLOY_URL$base_path/}"
 }
 
-# Uploads every built target, <max> worlds at a time (each with its own log), and the front page
-# last, once every world is up: its links lead to them. Stops before the front page if a world
-# failed, after printing the end of its log.
+# Uploads every target: the maps' pages together, then the worlds' data, <max> at a time (each with
+# its own log), and the front page last, once every world is up: its links lead to them. Stops
+# before the front page if a world failed, after printing the end of its log.
 upload_all() {
   local max="$1" mode="$2" target failed=()
   shift 2
+  if [[ "$mode" != "--data" && "$mode" != "--walk" ]]; then
+    upload_maps "${WORLDS[@]}" || return
+    sweep_maps || return
+  fi
   for target in "$@"; do
-    [[ "$target" == "home" ]] && continue
+    # without data there is nothing more of a world to send
+    [[ "$target" == "home" || "$mode" == "--no-data" ]] && continue
     if ((max == 1)); then
       # one at a time: straight to the terminal, progress bar and all
-      upload "$target" "$WORK/$target/out" "$mode"
+      upload "$target" "$mode"
       continue
     fi
     while (($(jobs -rp | wc -l) >= max)); do wait -n || true; done
     (
-      if upload "$target" "$WORK/$target/out" "$mode" >"$WORK/$target.upload.log" 2>&1; then
+      if upload "$target" "$mode" >"$WORK/$target.upload.log" 2>&1; then
         touch "$WORK/$target.uploaded"
         tail -n 1 "$WORK/$target.upload.log"
       else
@@ -473,7 +501,7 @@ upload_all() {
     ) &
   done
   wait
-  if ((max > 1)); then
+  if ((max > 1)) && [[ "$mode" != "--no-data" ]]; then
     for target in "$@"; do
       [[ "$target" == "home" || -f "$WORK/$target.uploaded" ]] || failed+=("$target")
     done
@@ -487,7 +515,7 @@ upload_all() {
     fi
   fi
   for target in "$@"; do
-    [[ "$target" == "home" ]] && upload home "$WORK/home/out" "$mode"
+    [[ "$target" == "home" ]] && upload home "$mode"
   done
   return 0
 }
@@ -803,13 +831,18 @@ if [[ "$MODE" != "--data" && "$MODE" != "--walk" ]]; then
   # its viewers come from (and the next release rebuilds them all)
   tree_is_main || set_deployed viewers ""
   if [[ "$TARGET" == "all" ]]; then
-    # the maps ask the API nothing as they are built; the front page bakes in what it says
-    build_all "$JOBS" "${WORLDS[@]}"
-    wait_for_api
-    build_all 1 home
+    if [[ -n "${API_GATE:-}" ]]; then
+      # the maps ask the API nothing as they are built; the front page bakes in what it says
+      build_all 1 maps
+      wait_for_api
+      build_all 1 home
+    else
+      build_all 2 maps home
+    fi
   else
-    # one target: its build log goes straight to the terminal
-    build_in "$TARGET" "$WORK/$TARGET"
+    # one target: its build log goes straight to the terminal. A world comes with all the others,
+    # and only its own page is sent
+    if [[ "$TARGET" == "home" ]]; then build_in home "$WORK/home"; else build_in maps "$WORK/maps"; fi
   fi
 fi
 
@@ -817,7 +850,8 @@ fi
 if [[ "$TARGET" == "all" ]]; then
   upload_all "$JOBS" "$MODE" "${TARGETS[@]}"
 else
-  upload "$TARGET" "$WORK/$TARGET/out" "$MODE"
+  if [[ "$TARGET" != "home" && "$MODE" != "--data" && "$MODE" != "--walk" ]]; then upload_maps "$TARGET"; fi
+  upload "$TARGET" "$MODE"
 fi
 if [[ "$MODE" != "--data" && "$MODE" != "--walk" ]]; then
   sync_nginx

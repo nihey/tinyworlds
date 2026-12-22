@@ -11,7 +11,8 @@
     "lint": "eslint . && prettier --check .",
     "lint:fix": "eslint . --fix && prettier --write .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check-maps": "MAPS_OUT=${MAPS_OUT:-out} vitest run src/app/__tests__/maps-build.test.ts"
   },
   "dependencies": {
     "@apollo/client": "^4.3.8",
