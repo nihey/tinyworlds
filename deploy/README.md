@@ -114,6 +114,18 @@ What still takes a hand: map data (`deploy/deploy.sh <world> --data` or `--index
 render: it is not in git), the API's environment (in the host's panel), and one-off scripts in
 the API container.
 
+Before any of it, `.github/workflows/check.yml` runs every project's lint, types and tests (the
+API's e2e tests on a Postgres of their own), `shellcheck` and `nginx -t`: when one fails, nothing
+is deployed. It runs on pull requests too. `deploy/release-test.sh`, part of it, runs `release`
+against a pretend server and a pretend API and checks the order below; run it after any change to
+`deploy.sh`.
+
+**The order, when both changed.** The API's host may keep a deploy waiting for minutes, so the
+maps are built while the API is on its way. What may count on the new API waits until it answers:
+the front page's build (it bakes in what the API says) and every upload. If the API does not come
+up, no viewer goes up; if a viewer does not build, the API's own deploy is still seen to its end
+and recorded.
+
 ## By hand
 
 ```bash
@@ -170,6 +182,11 @@ the script ends; `node_modules` is hard-linked, `public/data` left out), so buil
 by side and the generated data is never moved out of the way. A build already uses several
 cores, so going wider than 3 or 4 at a time stops paying: on a 20-core machine the ten builds
 took 108 s one at a time, 85 s two at a time, 74 s three at a time and 82 s four at a time.
+
+The front page's films and stills (`/loops/`), the share cards (`og/`) and the mails' pictures
+(`/email/`) carry no version in their names: browsers keep them for a day, and show them for a
+week more while they ask whether they changed. A card drawn again is therefore seen by a returning
+visitor within a day or so.
 
 Data files are requested with a version and cached as immutable: tiles and the minimap with
 `?v=<manifest.build>`, the indexes with `?v=<manifest.indexes>` (a hash of their contents that

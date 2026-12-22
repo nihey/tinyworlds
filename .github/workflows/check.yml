@@ -1,0 +1,90 @@
+name: Check
+
+# Every project's lint, types and tests. On its own for a pull request, and before each deploy:
+# .github/workflows/deploy.yml calls it, and nothing reaches the site unless it passes.
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tinyworlds-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tinyworlds-frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tinyworlds-api
+    services:
+      # what docker-compose.yml starts on a developer's machine, on the port the e2e tests expect
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: tinyworlds
+          POSTGRES_PASSWORD: tinyworlds
+          POSTGRES_DB: tinyworlds
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U tinyworlds -d tinyworlds"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tinyworlds-api/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:e2e
+
+  pipeline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tinyworlds-pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tinyworlds-pipeline/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npx tsc --noEmit -p tsconfig.json
+      - run: npm test
+
+  # what deploys all of it: the scripts, a pretend release, and the web server's config
+  deploy-scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -S warning deploy/*.sh dev.sh
+      - run: deploy/release-test.sh
+      - run: docker run --rm -v "$PWD/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine nginx -t
