@@ -10,7 +10,8 @@ import type { WallLoad } from "@/hooks/use-wall";
 import { formatUsd } from "@/lib/donate";
 import { cn } from "@/lib/utils";
 import { citiesShown, wallSides, type WallCity, type WallEntry } from "@/lib/wall";
-import { HALL_URL, SITE_ID } from "@/site";
+import { HALL_URL } from "@/site";
+import { HOME } from "@/worlds";
 
 /**
  * From this width there is room beside the page for a column of benefactors on each side;
@@ -106,7 +107,7 @@ function Invite({ onDonate, className }: { onDonate: () => void; className?: str
       type="button"
       onClick={onDonate}
       data-rybbit-event="donate_open"
-      data-rybbit-prop-world={SITE_ID}
+      data-rybbit-prop-world={HOME}
       className={cn(
         "block w-full rounded-[10px] border border-dashed border-[#15171a]/35 px-3 py-3 text-left transition-colors outline-none hover:border-[#15171a]/75 focus-visible:shadow-[0_0_0_2px_var(--taxi)] dusk:border-paper/30 dusk:hover:border-paper/65",
         className,

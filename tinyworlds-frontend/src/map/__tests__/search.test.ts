@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { WORLDS } from "@/worlds";
 import type { Place } from "../manifest";
 import { createSearchIndex, normalize, PIN_RANK } from "../search";
 import { EN_RULES, ES_RULES, PT_RULES, roman } from "../search-rules";
+
+const NYC = WORLDS.tinynyc.search;
 
 const p = (n: string, t: Place["t"], r: number, b?: string): Place => ({
   n,
@@ -12,33 +15,36 @@ const p = (n: string, t: Place["t"], r: number, b?: string): Place => ({
   lat: 0,
 });
 
-const index = createSearchIndex([
-  p("Central Park", "park", 100, "Manhattan"),
-  p("Central Park Zoo", "landmark", 60, "Manhattan"),
-  p("Park Slope", "hood", 70, "Brooklyn"),
-  p("Prospect Park", "park", 90, "Brooklyn"),
-  p("Empire State Building", "landmark", 100, "Manhattan"),
-  p("Broadway", "street", 80, "Manhattan"),
-  p("Broadway Junction", "station", 30, "Brooklyn"),
-  p("West 42nd Street", "street", 50, "Manhattan"),
-  p("Fifth Avenue", "street", 85, "Manhattan"),
-  p("Williamsburg", "hood", 75, "Brooklyn"),
-  p("Williamsburg Bridge", "bridge", 70),
-  p("St. Patrick's Cathedral", "landmark", 80, "Manhattan"),
-  p("Café Lalo", "place", 10, "Manhattan"),
-  p("Museum of Modern Art", "museum", 95, "Manhattan"),
-]);
+const index = createSearchIndex(
+  [
+    p("Central Park", "park", 100, "Manhattan"),
+    p("Central Park Zoo", "landmark", 60, "Manhattan"),
+    p("Park Slope", "hood", 70, "Brooklyn"),
+    p("Prospect Park", "park", 90, "Brooklyn"),
+    p("Empire State Building", "landmark", 100, "Manhattan"),
+    p("Broadway", "street", 80, "Manhattan"),
+    p("Broadway Junction", "station", 30, "Brooklyn"),
+    p("West 42nd Street", "street", 50, "Manhattan"),
+    p("Fifth Avenue", "street", 85, "Manhattan"),
+    p("Williamsburg", "hood", 75, "Brooklyn"),
+    p("Williamsburg Bridge", "bridge", 70),
+    p("St. Patrick's Cathedral", "landmark", 80, "Manhattan"),
+    p("Café Lalo", "place", 10, "Manhattan"),
+    p("Museum of Modern Art", "museum", 95, "Manhattan"),
+  ],
+  NYC,
+);
 
 const names = (q: string) => index.search(q).map((h) => h.place.n);
 
 describe("normalize", () => {
   it("drops case, accents and punctuation", () => {
-    expect(normalize("  Café  Lalo! ")).toBe("cafe lalo");
-    expect(normalize("St. Patrick's")).toBe("st patricks");
+    expect(normalize("  Café  Lalo! ", NYC)).toBe("cafe lalo");
+    expect(normalize("St. Patrick's", NYC)).toBe("st patricks");
   });
   it("turns ordinals and number words into digits", () => {
-    expect(normalize("West 42nd Street")).toBe("west 42 street");
-    expect(normalize("Fifth Avenue")).toBe("5 avenue");
+    expect(normalize("West 42nd Street", NYC)).toBe("west 42 street");
+    expect(normalize("Fifth Avenue", NYC)).toBe("5 avenue");
   });
 });
 
@@ -233,7 +239,7 @@ describe("search in Spanish and Valencian", () => {
     expect(normalize("Plaça de l'Ajuntament", ES_RULES)).toBe("placa de l ajuntament");
     expect(normalize("Carrer del Nou d'Octubre", ES_RULES)).toBe("carrer del nou d octubre");
     // other languages keep dropping the apostrophe
-    expect(normalize("St. Patrick's")).toBe("st patricks");
+    expect(normalize("St. Patrick's", NYC)).toBe("st patricks");
   });
 
   it("finds a Valencian name by its Spanish words, and the other way round", () => {
@@ -298,7 +304,6 @@ describe("search in Spanish and Valencian", () => {
 
 describe("Valencia's own shorthand", () => {
   it("finds places by the name the other language gives them", async () => {
-    const { WORLDS } = await import("@/worlds");
     const index = createSearchIndex(
       [
         p("Platja de la Malva-rosa", "place", 88),

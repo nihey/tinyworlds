@@ -5,7 +5,7 @@ import { useI18n } from "@/hooks/use-i18n";
 import { viewReadout } from "@/lib/readout";
 import { cn } from "@/lib/utils";
 import type { MapEngine } from "@/map/engine";
-import { WORLD } from "@/worlds";
+import { useWorld } from "@/components/site-provider";
 
 interface CreditStripProps {
   engine: MapEngine;
@@ -26,6 +26,7 @@ export function CreditStrip({
 }: CreditStripProps) {
   const readout = useRef<HTMLSpanElement>(null);
   const { t } = useI18n();
+  const world = useWorld();
 
   useEffect(() => {
     // written straight into the DOM: the view changes every frame, React need not hear about it
@@ -37,12 +38,12 @@ export function CreditStrip({
           c.lon,
           engine.getView().scale,
           t.credit,
-          WORLD.fictional,
+          world.fictional,
         );
     };
     write();
     return engine.on("view", write);
-  }, [engine, t]);
+  }, [engine, t, world]);
 
   return (
     <div
@@ -63,12 +64,12 @@ export function CreditStrip({
         onClick={onAbout}
         className="rounded-sm whitespace-nowrap outline-none hover:text-paper focus-visible:text-taxi"
       >
-        {WORLD.fictional ? (
+        {world.fictional ? (
           // no open data behind a made-up place: say what the map is instead, at every width
           t.credit.fictional
         ) : (
           <>
-            <span className="max-sm:hidden">{WORLD.credit}</span>
+            <span className="max-sm:hidden">{world.credit}</span>
             <span className="sm:hidden">{t.credit.short}</span>
           </>
         )}

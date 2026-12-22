@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { CityHall } from "@/components/hall/city-hall";
 import { DICTIONARIES } from "@/i18n";
 import { cityAtBuild, slugsAtBuild } from "@/lib/hall-build";
-import { SITE_HOME_LOCALE } from "@/site";
+import { HOME_SITE } from "@/site";
 
 // A city's hall of fame, at /hall-of-fame/<slug>/ of the front-page build only: one page for
 // each city the API lists when the build runs, with its benefactors and their links baked
 // into the HTML. A city named after the build has no page yet; the web server sends it to
 // /hall-of-fame/?city=<slug>, which shows it all the same (deploy/nginx.conf).
-const words = DICTIONARIES[SITE_HOME_LOCALE].hall;
+const words = DICTIONARIES[HOME_SITE.homeLocale].hall;
 const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
 
 /**

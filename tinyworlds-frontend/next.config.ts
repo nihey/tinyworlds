@@ -2,14 +2,31 @@ import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
 
-// The site is a static export, one build per world, served under a sub-path such as /tinynyc
-// in production. The base path is inlined at build time.
+// The site is a static export, of two builds: the maps, one page per world ("/tinynyc/"), and the
+// front page. NEXT_PUBLIC_BASE_PATH is the sub-path all of it is served under, if any; it is
+// inlined at build time.
 const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "");
 
-// One app, two kinds of page: a world's map (src/app/page.map.tsx) or the front page that lists
-// the worlds (src/app/page.home.tsx, for NEXT_PUBLIC_WORLD=home). Only the one this build is for
-// counts as a page, so the front page never ships the map engine, nor a map the front page.
-const home = (process.env.NEXT_PUBLIC_WORLD ?? "").trim() === "home";
+// One app, two kinds of page: the maps (src/app/[world]/page.map.tsx) or the front page that lists
+// them and the pages beside it (src/app/**/page.home.tsx). Only the kind this build is for counts
+// as a page, so the front page never ships the map engine, nor a map the front page.
+const target = (process.env.NEXT_PUBLIC_TARGET ?? "").trim() || "maps";
+if (target !== "maps" && target !== "home")
+  throw new Error(`NEXT_PUBLIC_TARGET="${target}" is neither "maps" nor "home"`);
+if (process.env.NEXT_PUBLIC_WORLD)
+  throw new Error(
+    "NEXT_PUBLIC_WORLD is gone: one build has every world, each at its own address (/tinynyc/). " +
+      "NEXT_PUBLIC_TARGET=home builds the front page.",
+  );
+if (process.env.NEXT_PUBLIC_DATA_BASE && !process.env.NEXT_PUBLIC_DATA_BASE.includes("{world}"))
+  throw new Error(
+    'NEXT_PUBLIC_DATA_BASE needs "{world}" where a world\'s id goes: "/{world}/data"',
+  );
+const home = target === "home";
+
+// The two builds are served side by side, and each deploy sweeps its own old scripts: the maps'
+// are in a folder of their own, "/maps/_next/". (Not in development, which serves one of them.)
+const assets = !home && process.env.NODE_ENV === "production" ? `${basePath}/maps` : basePath;
 
 // The worlds that have a hero film of their own, by what is in public/loops/: hero.jpg is the
 // first world's (src/worlds: DEFAULT_WORLD), hero-<id>.jpg another's. The front page's hero
@@ -46,9 +63,12 @@ const nextConfig: NextConfig = {
   output: "export",
   pageExtensions: [home ? "home.tsx" : "map.tsx", "tsx", "ts"],
   basePath: basePath || undefined,
+  assetPrefix: assets === basePath ? undefined : assets,
   trailingSlash: true,
   images: { unoptimized: true },
   env: {
+    NEXT_PUBLIC_TARGET: target,
+    NEXT_PUBLIC_ASSETS: assets,
     NEXT_PUBLIC_HERO_FILMS: process.env.NEXT_PUBLIC_HERO_FILMS ?? heroFilms.join(","),
     NEXT_PUBLIC_STILLS: process.env.NEXT_PUBLIC_STILLS ?? [...new Set(stills)].sort().join(","),
   },

@@ -8,7 +8,8 @@ import { trackStep } from "@/lib/funnel";
 import { sessionStore, siteEvent, takeCheckout } from "@/lib/site-events";
 import { documentPage, everyWhileShown, PRESENCE_EVERY_MS, trackPresence } from "@/lib/visits";
 import { replaceUrl } from "@/map/hash";
-import { ME_URL, SITE_ID } from "@/site";
+import { useSite } from "@/components/site-provider";
+import { ME_URL } from "@/site";
 
 /**
  * The HTML is baked in the site's home language; once the visitor's own is known the document
@@ -44,6 +45,7 @@ function afterLoad(fn: () => void): void {
  * out of the address (keeping the hash, so a shared view stays shared).
  */
 export function useDonationReturn(): void {
+  const { id } = useSite();
   useEffect(() => {
     const { donated, search } = readDonated(window.location.search);
     if (donated === null) return;
@@ -51,13 +53,13 @@ export function useDonationReturn(): void {
     // what was chosen on the way out, for the page analytics: once the page has loaded, so the
     // trackers are there to hear it
     const store = sessionStore();
-    const chosen = { ...(store ? takeCheckout(store) : null), world: SITE_ID };
+    const chosen = { ...(store ? takeCheckout(store) : null), world: id };
     afterLoad(() =>
       siteEvent(donated ? "donate_complete" : "donate_cancelled", chosen, { rybbit: true }),
     );
     if (!donated) {
       // gave the checkout up: a step of the donation funnel (the API knows the paid ones itself)
-      trackStep("CHECKOUT_CANCELLED", SITE_ID, activeLocale());
+      trackStep("CHECKOUT_CANCELLED", id, activeLocale());
       return;
     }
     // A moment later: the toaster has to be listening, and the page should have appeared. The
@@ -73,7 +75,7 @@ export function useDonationReturn(): void {
             : { label: t.donate.seeYourPlace, onClick: () => location.assign(ME_URL) },
       });
     }, 700);
-  }, []);
+  }, [id]);
 }
 
 /**
@@ -81,9 +83,10 @@ export function useDonationReturn(): void {
  * each city's visits is made of. Once per page; the API keeps one per visit and world.
  */
 export function useFunnelVisit(): void {
+  const { id } = useSite();
   useEffect(() => {
-    trackStep("VISIT", SITE_ID, activeLocale());
-  }, []);
+    trackStep("VISIT", id, activeLocale());
+  }, [id]);
 }
 
 /**
@@ -92,12 +95,13 @@ export function useFunnelVisit(): void {
  * already said so as the page opened.
  */
 export function usePresence(): void {
+  const { id } = useSite();
   useEffect(() => {
     if (!API_URL) return;
     return everyWhileShown(
-      () => trackPresence(SITE_ID, activeLocale()),
+      () => trackPresence(id, activeLocale()),
       PRESENCE_EVERY_MS,
       documentPage(),
     );
-  }, []);
+  }, [id]);
 }

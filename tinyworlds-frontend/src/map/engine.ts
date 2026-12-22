@@ -1,5 +1,4 @@
 import { activeStrings } from "@/i18n";
-import { WORLD } from "@/worlds";
 import { buildHoodShapes, hoodAt, type HoodShape } from "./hoods";
 import type { Hood, Manifest } from "./manifest";
 import { createProjection, type GeoPoint, type MapPoint, type Projection } from "./projection";
@@ -90,6 +89,8 @@ export interface EngineOptions {
   /** full URL of another file in the world's data folder (a sight's picture); none: no pictures */
   fileUrl?: (path: string) => string;
   reducedMotion?: boolean;
+  /** the world's brand colour: highlighted outlines, name plates and the search pin */
+  accent: string;
   /** first view; defaults to manifest.start */
   start?: { lon: number; lat: number; scale?: number };
 }
@@ -128,9 +129,6 @@ const NICE_SCALES = [0.125, 0.25, 0.5, 1, 1.5, 2, 3, 4];
 
 const INK = "#15171a";
 const PAPER = "#f4f2ec";
-/** The world's brand colour: highlighted outlines, name plates and the search pin. */
-const TAXI = WORLD.accent.color;
-const TAXI_RGB = hexToRgb(TAXI);
 
 /** "#f7c21b" → "247, 194, 27", for rgba() with an alpha of its own. */
 function hexToRgb(hex: string): string {
@@ -147,6 +145,8 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t 
 
 export class MapEngine {
   readonly manifest: Manifest;
+  readonly accent: string;
+  private readonly accentRgb: string;
   readonly projection: Projection;
 
   private readonly canvas: HTMLCanvasElement;
@@ -266,6 +266,8 @@ export class MapEngine {
     this.canvas = options.canvas;
     this.marks = options.marks;
     this.manifest = options.manifest;
+    this.accent = options.accent;
+    this.accentRgb = hexToRgb(options.accent);
     this.tileUrl = options.tileUrl;
     this.fileUrl = options.fileUrl;
     this.reducedMotion = options.reducedMotion ?? false;
@@ -1179,7 +1181,7 @@ export class MapEngine {
     ctx.beginPath();
     trace();
     ctx.lineJoin = "round";
-    ctx.strokeStyle = TAXI;
+    ctx.strokeStyle = this.accent;
     ctx.lineWidth = 2 / v.scale; // two CSS px, in map units
     ctx.stroke();
     ctx.globalAlpha = 1;
@@ -1229,12 +1231,12 @@ export class MapEngine {
       const share =
         ((hovered.right - hovered.left) * (hovered.bottom - hovered.top) * v.scale * v.scale) /
         (v.width * v.height);
-      ctx.fillStyle = `rgba(${TAXI_RGB}, ${clamp(0.24 - 0.2 * share, 0.05, 0.24)})`;
+      ctx.fillStyle = `rgba(${this.accentRgb}, ${clamp(0.24 - 0.2 * share, 0.05, 0.24)})`;
       ctx.fill("evenodd");
       ctx.strokeStyle = INK;
       ctx.lineWidth = 4.5 * px;
       ctx.stroke();
-      ctx.strokeStyle = TAXI;
+      ctx.strokeStyle = this.accent;
       ctx.lineWidth = 2.5 * px;
       ctx.stroke();
     }
@@ -1268,7 +1270,7 @@ export class MapEngine {
         }
       }
       placed.push(box);
-      ctx.fillStyle = highlighted ? TAXI : INK;
+      ctx.fillStyle = highlighted ? this.accent : INK;
       ctx.beginPath();
       ctx.roundRect(box.l, box.t, w, height, 3);
       ctx.fill();
@@ -1312,7 +1314,7 @@ export class MapEngine {
     ctx.fill();
     ctx.beginPath();
     ctx.arc(x, cy, 7.5, 0, Math.PI * 2);
-    ctx.fillStyle = TAXI;
+    ctx.fillStyle = this.accent;
     ctx.fill();
     ctx.beginPath();
     ctx.arc(x, cy, 2.5, 0, Math.PI * 2);

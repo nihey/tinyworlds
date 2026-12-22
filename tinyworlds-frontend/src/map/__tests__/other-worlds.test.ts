@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { WORLDS } from "@/worlds";
 import { findWorlds } from "../other-worlds";
 
-const ids = (query: string, here: string) => findWorlds(query, here).map((hit) => hit.world.id);
+const ids = (query: string, here: string) =>
+  findWorlds(query, WORLDS[here]).map((hit) => hit.world.id);
 
 describe("findWorlds", () => {
   it("offers the detailed map of a place the continent only shows", () => {
@@ -28,10 +30,10 @@ describe("findWorlds", () => {
   });
 
   it("rates a whole name above a start", () => {
-    const [hit] = findWorlds("dallas", "tinynyc");
+    const [hit] = findWorlds("dallas", WORLDS.tinynyc);
     expect(hit.tier).toBe(6);
-    expect(findWorlds("dal", "tinynyc")[0].tier).toBe(5);
-    expect(findWorlds("springs colorado", "tinynyc")[0].tier).toBe(4);
+    expect(findWorlds("dal", WORLDS.tinynyc)[0].tier).toBe(5);
+    expect(findWorlds("springs colorado", WORLDS.tinynyc)[0].tier).toBe(4);
   });
 
   it("needs three letters, and a name that answers every word", () => {

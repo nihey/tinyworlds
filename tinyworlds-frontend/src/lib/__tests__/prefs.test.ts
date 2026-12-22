@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PREFS, sanitizePrefs } from "../prefs";
+import { WORLDS } from "@/worlds";
+import { defaultPrefs, prefsKey, sanitizePrefs as sanitize } from "../prefs";
+
+const DEFAULT_PREFS = defaultPrefs(WORLDS.tinynyc);
+const sanitizePrefs = (value: unknown) => sanitize(value, WORLDS.tinynyc);
+
+describe("each world's own settings", () => {
+  it("are kept under the key they always had", () => {
+    expect(prefsKey("tinyrao")).toBe("tinyrao.prefs");
+    expect(prefsKey("home")).toBe("home.prefs");
+  });
+
+  it("start with the world's own sky where it is imagined, and have no live weather there", () => {
+    const { tinywinterfell } = WORLDS;
+    expect(defaultPrefs(tinywinterfell).weather).toBe(tinywinterfell.weather ?? "clear");
+    expect(sanitize({ weather: "live" }, tinywinterfell).weather).not.toBe("live");
+    expect(sanitize({ weather: "live" }, WORLDS.tinyrao).weather).toBe("live");
+  });
+
+  it("are one object each, as React needs of a store", () => {
+    expect(defaultPrefs(WORLDS.tinynyc)).toBe(DEFAULT_PREFS);
+  });
+});
 
 describe("sanitizePrefs", () => {
   it("falls back to the defaults for junk", () => {

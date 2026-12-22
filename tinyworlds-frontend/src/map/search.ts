@@ -1,4 +1,3 @@
-import { WORLD } from "@/worlds";
 import type { Place } from "./manifest";
 import type { SearchRules } from "./search-rules";
 
@@ -48,7 +47,7 @@ function km(a: Place, b: Place): number {
 const NO_ELISION = /(?!)/g;
 
 /** Lowercase, unaccented, punctuation-free; ordinals and number words become digits. */
-export function normalize(text: string, rules: SearchRules = WORLD.search): string {
+export function normalize(text: string, rules: SearchRules): string {
   return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -115,7 +114,7 @@ interface Entry {
   initials: string[];
 }
 
-export function createSearchIndex(places: Place[], rules: SearchRules = WORLD.search): SearchIndex {
+export function createSearchIndex(places: Place[], rules: SearchRules): SearchIndex {
   const initialsSkip = new Set(rules.initialsSkip);
   // longest first, so "orlando fl" goes before "fl" would leave "orlando"
   const home = (rules.home ?? [])

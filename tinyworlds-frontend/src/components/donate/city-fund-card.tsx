@@ -10,7 +10,8 @@ import { donationsLabel, formatUsd, type CityMilestone } from "@/lib/donate";
 import { waitingLine } from "@/lib/lists";
 import { cityStones } from "@/lib/stones";
 import { cn } from "@/lib/utils";
-import { SITE_ID, worldCardSrcSet, worldCardUrl, worldUrl } from "@/site";
+import { worldCardSrcSet, worldCardUrl, worldUrl } from "@/site";
+import { HOME } from "@/worlds";
 import { statusLabel } from "./milestone-bar";
 import { StoneWall } from "./stone-wall";
 
@@ -140,7 +141,7 @@ export function CityFundCard({
           onClick={() => onDonate(city.name)}
           aria-label={t.home.donateTo.replace("{city}", city.name)}
           data-rybbit-event="donate_open"
-          data-rybbit-prop-world={SITE_ID}
+          data-rybbit-prop-world={HOME}
           data-rybbit-prop-city={city.name}
           className={cn(PILL_DONATE, "flex-1")}
         >
@@ -261,7 +262,7 @@ export function OtherCityCard({
         type="button"
         onClick={onDonate}
         data-rybbit-event="donate_open"
-        data-rybbit-prop-world={SITE_ID}
+        data-rybbit-prop-world={HOME}
         className={cn(PILL_DONATE, "mt-auto w-full")}
       >
         <Heart aria-hidden className="size-3.5 shrink-0" strokeWidth={2.5} />

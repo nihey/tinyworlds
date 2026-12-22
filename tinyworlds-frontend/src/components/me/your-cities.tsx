@@ -13,7 +13,8 @@ import { givingSummary, stoneRanges, type MyCity, type MyGiving } from "@/lib/be
 import { formatUsd } from "@/lib/donate";
 import { cityStones } from "@/lib/stones";
 import { cn } from "@/lib/utils";
-import { SITE_ID, worldCardSrcSet, worldCardUrl, worldUrl } from "@/site";
+import { worldCardSrcSet, worldCardUrl, worldUrl } from "@/site";
+import { HOME } from "@/worlds";
 import { BadgesToEarn } from "./badges";
 import { NameEditor } from "./name-editor";
 
@@ -118,7 +119,7 @@ function CityCard({
             type="button"
             onClick={onGive}
             data-rybbit-event="donate_open"
-            data-rybbit-prop-world={SITE_ID}
+            data-rybbit-prop-world={HOME}
             data-rybbit-prop-city={city.name}
             className={cn(PILL_DONATE, "shrink-0")}
           >

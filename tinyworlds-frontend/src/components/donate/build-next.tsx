@@ -12,7 +12,7 @@ import { defaultGoal, fold, leading, rankCities, searchRanking, withGoal } from 
 import { API_URL, formatUsd, type CityMilestone } from "@/lib/donate";
 import { cityListState, type MyLists } from "@/lib/lists";
 import { cn } from "@/lib/utils";
-import { SITE_ID } from "@/site";
+import { HOME } from "@/worlds";
 import { CityCarousel } from "./city-carousel";
 import { BuiltCityCard, CityFundCard, OtherCityCard } from "./city-fund-card";
 
@@ -53,7 +53,7 @@ function Pitch({ onDonate }: Pick<Handlers, "onDonate">) {
         type="button"
         onClick={() => onDonate(null)}
         data-rybbit-event="donate_open"
-        data-rybbit-prop-world={SITE_ID}
+        data-rybbit-prop-world={HOME}
         className={cn(ACTION, "mt-5")}
       >
         <Heart aria-hidden className="size-4 fill-current" strokeWidth={2.5} />
@@ -180,7 +180,7 @@ export function BuildNext({
               type="button"
               onClick={() => onDonate(null)}
               data-rybbit-event="donate_open"
-              data-rybbit-prop-world={SITE_ID}
+              data-rybbit-prop-world={HOME}
               className={cn(PILL_GHOST, "h-11 px-3.5")}
             >
               <Plus aria-hidden className="size-4 text-taxi" />

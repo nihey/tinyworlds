@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   dataUrl,
   loadSights,
@@ -10,8 +10,10 @@ import {
   worldDataUrl,
 } from "../data";
 import { parseManifest } from "../manifest";
+import { openPage } from "@/worlds/__tests__/open-page";
 
 describe("loading the sights", () => {
+  beforeEach(() => openPage("tinynyc"));
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -38,23 +40,26 @@ describe("loading the sights", () => {
 describe("resolveDataBase", () => {
   it("defaults to the world's folder under the base path", () => {
     expect(resolveDataBase({ world: "tinynyc" })).toBe("/data/tinynyc");
-    expect(resolveDataBase({ world: "tinyrao", basePath: "/tinyrao/" })).toBe(
-      "/tinyrao/data/tinyrao",
-    );
+    expect(resolveDataBase({ world: "tinyrao", basePath: "/sub/" })).toBe("/sub/data/tinyrao");
     expect(resolveDataBase({ world: "tinyrao", dataBase: "  " })).toBe("/data/tinyrao");
   });
 
   it("lets NEXT_PUBLIC_DATA_BASE put the data anywhere", () => {
     expect(
-      resolveDataBase({ world: "tinyrao", basePath: "/tinyrao", dataBase: "/tinyrao/data/" }),
+      resolveDataBase({ world: "tinyrao", basePath: "/sub", dataBase: "/{world}/data/" }),
     ).toBe("/tinyrao/data");
-    expect(resolveDataBase({ world: "tinyrao", dataBase: "https://cdn.example.com/rao" })).toBe(
-      "https://cdn.example.com/rao",
-    );
+    expect(
+      resolveDataBase({ world: "tinyvlc", dataBase: "https://cdn.example.com/{world}/data" }),
+    ).toBe("https://cdn.example.com/tinyvlc/data");
   });
 });
 
 describe("dataUrl", () => {
+  beforeEach(() => openPage("tinynyc"));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("sits in the data folder and carries the build id", () => {
     expect(dataUrl("tiles/2/3_4.webp", "b17", "/tinynyc/data")).toBe(
       "/tinynyc/data/tiles/2/3_4.webp?v=b17",
@@ -64,8 +69,10 @@ describe("dataUrl", () => {
     );
   });
 
-  it("uses the active world's folder by default", () => {
+  it("uses the open page's world's folder by default", () => {
     expect(dataUrl("manifest.json")).toBe("/data/tinynyc/manifest.json");
+    openPage("tinyrao");
+    expect(dataUrl("manifest.json")).toBe("/data/tinyrao/manifest.json");
   });
 
   it("keeps the world's own folder for the street walk, whichever way the map is turned", () => {
@@ -73,6 +80,16 @@ describe("dataUrl", () => {
       setMapView("grid");
       expect(worldDataUrl("walk/walk.json", "w1")).toBe("/data/tinynyc/walk/walk.json?v=w1");
       expect(worldDataUrl("manifest.json")).toBe("/data/tinynyc/manifest.json");
+    } finally {
+      setMapView("north");
+    }
+  });
+
+  it("never turns a world drawn one way", () => {
+    try {
+      openPage("tinywesteros");
+      setMapView("grid");
+      expect(dataUrl("manifest.json")).toBe("/data/tinywesteros/manifest.json");
     } finally {
       setMapView("north");
     }

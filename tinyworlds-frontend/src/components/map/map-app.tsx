@@ -43,7 +43,7 @@ import { MapEngine } from "@/map/engine";
 import { formatHash, parseHash, writeHash } from "@/map/hash";
 import type { Manifest, Place } from "@/map/manifest";
 import { createSearchIndex } from "@/map/search";
-import { WORLD } from "@/worlds";
+import { useWorld } from "@/components/site-provider";
 import { AboutDialog } from "./about-dialog";
 import { CityLightFilter } from "./city-light-filter";
 import { CreditStrip } from "./credit-strip";
@@ -108,12 +108,13 @@ export function MapApp() {
   const weather = useCityWeather(prefs.weather);
   const fixedLight = useTheme(prefs.theme);
   const { t, locale, copy } = useI18n();
+  const world = useWorld();
   useDocumentLanguage(locale, copy.title);
   useDonationReturn();
   useFunnelVisit();
   usePresence();
   // donations are taken when the build names an API or a checkout for this language
-  const takesDonations = API_URL !== "" || paymentLinkFor(locale, WORLD.id) !== null;
+  const takesDonations = API_URL !== "" || paymentLinkFor(locale, world.id) !== null;
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const lightMode = prefs.theme === "cycle" && !reducedMotion ? "cycle" : fixedLight;
   const compact = useMediaQuery("(max-width: 639px)");
@@ -126,7 +127,7 @@ export function MapApp() {
   // this one as it is. Read before the first effect (nothing of it is in the markup until the
   // map is in, so the page still hydrates as prerendered) to ask for one view only.
   const [view, setView] = useState<MapView>(() =>
-    WORLD.turn && typeof window !== "undefined" && prefsStore.getSnapshot().view === "grid"
+    world.turn && typeof window !== "undefined" && prefsStore.getSnapshot().view === "grid"
       ? "grid"
       : "north",
   );
@@ -167,7 +168,7 @@ export function MapApp() {
     // turned to the street grid, the walk's version is in the world's own manifest: asked at
     // once, beside the map's (a failure only leaves the walk out of this view)
     const own =
-      WORLD.walk && view === "grid" && WORLD.turn === "grid"
+      world.walk && view === "grid" && world.turn === "grid"
         ? loadWorldManifest(abort.signal)
         : null;
     own?.catch(() => {});
@@ -184,12 +185,13 @@ export function MapApp() {
           tileUrl: (z, tx, ty) => dataUrl(`tiles/${z}/${tx}_${ty}.webp`, manifest.build),
           fileUrl: (path) => dataUrl(path, manifest.indexes),
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-          start: parseHash(window.location.hash) ?? walkLinkView(window.location.hash),
+          start: parseHash(window.location.hash) ?? walkLinkView(window.location.hash, world),
+          accent: world.accent.color,
         });
         started = live;
         window.tinyworld = live; // a handle for the console: tinyworld.flyTo({ lon, lat })
         setSession({ manifest, engine: live });
-        if (WORLD.walk) {
+        if (world.walk) {
           if (!own) setWalkManifest(manifest);
           else
             own
@@ -229,7 +231,7 @@ export function MapApp() {
           })
           .catch(() => {});
         // the outlines of the buildings that light up: once the map is drawn, never before it
-        if (WORLD.sights) {
+        if (world.sights) {
           waiting.push(
             afterTiles(live, () => {
               loadSights(manifest.indexes, abort.signal)
@@ -263,7 +265,7 @@ export function MapApp() {
       for (const { cancel } of waiting) cancel();
       started?.destroy();
     };
-  }, [attempt, view, walkingRef]);
+  }, [attempt, view, walkingRef, world]);
 
   const retry = () => {
     setErrorMessage(null);
@@ -363,7 +365,10 @@ export function MapApp() {
     };
   }, [engine, walkingRef]);
 
-  const index = useMemo(() => (places ? createSearchIndex(places) : null), [places]);
+  const index = useMemo(
+    () => (places ? createSearchIndex(places, world.search) : null),
+    [places, world],
+  );
 
   const choosePlace = useCallback(
     (place: Place) => {
@@ -474,7 +479,7 @@ export function MapApp() {
         case "w":
         case "W":
           // the little person, picked up and put down in the middle of the map
-          if (!WORLD.walk || e.repeat) return;
+          if (!world.walk || e.repeat) return;
           walkKeyRef.current();
           break;
         case "Escape":
@@ -490,7 +495,7 @@ export function MapApp() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [engine, hasHoods, walkingRef, setArmed]);
+  }, [engine, hasHoods, walkingRef, setArmed, world]);
 
   const gradeMap = !walking && (lightMode !== "light" || weather.condition !== "clear");
   const tiltOn = prefs.tilt && prefs.tiltStrength > 0;
@@ -616,14 +621,14 @@ export function MapApp() {
               once the buildings are in, and steps aside while a game is on */}
           <div className="fixed top-[calc(var(--edge-t)+3.9375rem)] left-(--edge-l) z-[5] flex max-w-[calc(100vw-var(--edge-l)-var(--edge-r)-3.5rem)] flex-col items-start gap-2 sm:max-w-[25rem]">
             <ExploreBanner className="sign-in" style={delay(100)} />
-            {WORLD.quiz && sights.length > 0 && !quizOn && (
+            {world.quiz && sights.length > 0 && !quizOn && (
               <QuizBanner onStart={quiz.open} className="sign-in" style={delay(0)} />
             )}
           </div>
           <ToolColumn
             northDeg={session.manifest.northDeg}
             view={view}
-            onTurn={WORLD.turn ? turn : undefined}
+            onTurn={world.turn ? turn : undefined}
             onZoomIn={() => engine.zoomStep(1)}
             onZoomOut={() => engine.zoomStep(-1)}
             onWholeMap={() => engine.fitAll()}
@@ -674,9 +679,9 @@ export function MapApp() {
             />
           )}
           <div className="pointer-events-none fixed right-(--edge-r) bottom-(--edge-b) z-10 flex flex-col items-end gap-1.5">
-            {API_URL !== "" && !WORLD.fictional && (
+            {API_URL !== "" && !world.fictional && (
               <MapBenefactors
-                world={WORLD.id}
+                world={world.id}
                 hidden={draggingWalker || (quizOn && quizSheet)}
                 onSupport={openCityDonation}
               />

@@ -23,7 +23,7 @@ import { consentStore, GTM_ID } from "@/lib/consent";
 import { API_URL } from "@/lib/donate";
 import { cn } from "@/lib/utils";
 import { CONTACT_URL, GITHUB_URL, HOME_URL, ME_URL, PRIVACY_URL, TERMS_URL } from "@/site";
-import { WORLD } from "@/worlds";
+import { useWorld } from "@/components/site-provider";
 import { Wordmark } from "./wordmark";
 
 interface AboutDialogProps {
@@ -87,6 +87,7 @@ export function AboutDialog({
   canWalk = false,
 }: AboutDialogProps) {
   const { t, copy } = useI18n();
+  const world = useWorld();
   const hoods = copy.hoodLines.inSentence;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -107,7 +108,7 @@ export function AboutDialog({
           <div
             className={cn(
               "space-y-4",
-              WORLD.fictional && "rounded-lg border border-sign-line bg-sign-raised px-3.5 py-3",
+              world.fictional && "rounded-lg border border-sign-line bg-sign-raised px-3.5 py-3",
             )}
           >
             {copy.about.notes.map((note) => (
@@ -150,7 +151,7 @@ export function AboutDialog({
                     <Linked text={line} />
                   </li>
                 ))}
-                {WORLD.sights && (
+                {world.sights && (
                   <li>
                     <Linked text={t.about.descriptions} />
                   </li>
@@ -160,12 +161,12 @@ export function AboutDialog({
           )}
 
           {/* a real city's own benefactors, when the API is there; the panel draws nothing for a city that is not built */}
-          {!WORLD.fictional && API_URL !== "" && onBecome && (
+          {!world.fictional && API_URL !== "" && onBecome && (
             <section
               aria-label={t.about.benefactors}
               className="border-t border-sign-line pt-4 empty:hidden"
             >
-              <BenefactorsPanel by={{ world: WORLD.id }} onBecome={onBecome} />
+              <BenefactorsPanel by={{ world: world.id }} onBecome={onBecome} />
             </section>
           )}
 

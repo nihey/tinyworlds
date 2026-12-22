@@ -1,8 +1,8 @@
 /** Settings that stay between visits, per browser. The page works the same without storage. */
 import { isLocale, type LocalePref } from "@/i18n/locale";
-import { WORLD } from "@/worlds";
 import { isCondition, type WeatherPref } from "@/map/weather";
-import { SITE_ID } from "@/site";
+import type { World } from "@/worlds";
+import { currentSite, currentWorld } from "@/worlds/current";
 
 export type ThemePref = "system" | "light" | "dark" | "cycle";
 
@@ -27,23 +27,33 @@ export interface Prefs {
 export type MapView = "north" | "grid";
 
 /** One namespace per world (and one for the front page), so worlds on one origin keep their own settings. */
-export const PREFS_KEY = `${SITE_ID}.prefs`;
+export const prefsKey = (siteId: string): string => `${siteId}.prefs`;
 
-export const DEFAULT_PREFS: Prefs = {
-  minimap: true,
-  hoods: false,
-  tilt: true,
-  tiltStrength: 50,
-  theme: "cycle",
-  weather: WORLD.fictional ? (WORLD.weather ?? "clear") : "live",
-  life: true,
-  lang: "auto",
-  view: "north",
-};
+const defaults = new Map<World, Prefs>();
 
-/** Keeps what is valid in a stored value and fills the rest with defaults. */
-export function sanitizePrefs(value: unknown): Prefs {
-  const out: Prefs = { ...DEFAULT_PREFS };
+/** A world's settings before any is chosen: the same object each time, as React's stores need. */
+export function defaultPrefs(world: World): Prefs {
+  let prefs = defaults.get(world);
+  if (!prefs) {
+    prefs = {
+      minimap: true,
+      hoods: false,
+      tilt: true,
+      tiltStrength: 50,
+      theme: "cycle",
+      weather: world.fictional ? (world.weather ?? "clear") : "live",
+      life: true,
+      lang: "auto",
+      view: "north",
+    };
+    defaults.set(world, prefs);
+  }
+  return prefs;
+}
+
+/** Keeps what is valid in a stored value and fills the rest with the world's defaults. */
+export function sanitizePrefs(value: unknown, world: World): Prefs {
+  const out: Prefs = { ...defaultPrefs(world) };
   if (typeof value !== "object" || value === null) return out;
   const v = value as Record<string, unknown>;
   if (typeof v.minimap === "boolean") out.minimap = v.minimap;
@@ -54,26 +64,28 @@ export function sanitizePrefs(value: unknown): Prefs {
     out.tiltStrength = Math.min(100, Math.max(0, Math.round(v.tiltStrength)));
   if (v.theme === "cycle" || v.theme === "system" || v.theme === "light" || v.theme === "dark")
     out.theme = v.theme;
-  if (isCondition(v.weather) || (v.weather === "live" && !WORLD.fictional)) out.weather = v.weather;
+  if (isCondition(v.weather) || (v.weather === "live" && !world.fictional)) out.weather = v.weather;
   if (v.lang === "auto" || isLocale(v.lang)) out.lang = v.lang;
   if (v.view === "north" || v.view === "grid") out.view = v.view;
   return out;
 }
 
 function read(): Prefs {
+  const world = currentWorld();
   try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    return raw ? sanitizePrefs(JSON.parse(raw)) : DEFAULT_PREFS;
+    const raw = localStorage.getItem(prefsKey(currentSite().id));
+    return raw ? sanitizePrefs(JSON.parse(raw), world) : defaultPrefs(world);
   } catch {
-    return DEFAULT_PREFS; // private window, or storage blocked
+    return defaultPrefs(world); // private window, or storage blocked
   }
 }
 
+// one page, one world: the page is loaded anew on the way to another
 let current: Prefs | null = null;
 const listeners = new Set<() => void>();
 
 function onStorage(e: StorageEvent): void {
-  if (e.key !== PREFS_KEY) return;
+  if (e.key !== prefsKey(currentSite().id)) return;
   current = read(); // changed in another tab
   for (const listener of listeners) listener();
 }
@@ -90,13 +102,10 @@ export const prefsStore = {
   getSnapshot(): Prefs {
     return (current ??= read());
   },
-  getServerSnapshot(): Prefs {
-    return DEFAULT_PREFS;
-  },
   set(patch: Partial<Prefs>): void {
-    current = sanitizePrefs({ ...prefsStore.getSnapshot(), ...patch });
+    current = sanitizePrefs({ ...prefsStore.getSnapshot(), ...patch }, currentWorld());
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(current));
+      localStorage.setItem(prefsKey(currentSite().id), JSON.stringify(current));
     } catch {
       /* this visit only */
     }

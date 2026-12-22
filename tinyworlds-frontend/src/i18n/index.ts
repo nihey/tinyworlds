@@ -1,5 +1,5 @@
 import { prefsStore } from "@/lib/prefs";
-import { SITE_HOME_LOCALE } from "@/site";
+import { currentSite } from "@/worlds/current";
 import { en } from "./en";
 import { esES } from "./es-ES";
 import { resolveLocale, type Locale } from "./locale";
@@ -22,7 +22,7 @@ export const DICTIONARIES: Record<Locale, Strings> = { "en-US": en, "pt-BR": ptB
 
 /**
  * The visitor's language, as an external store for React. The page is prerendered in the site's
- * home language, which is also what hydration sees; once running, the browser's own answer takes
+ * home language, which is also what hydration sees (`useLocale()`); once running, the browser's own answer takes
  * over: the language chosen in the settings, or else the first of the browser's that we speak.
  */
 export const localeStore = {
@@ -38,16 +38,11 @@ export const localeStore = {
     const chosen = prefsStore.getSnapshot().lang;
     return chosen === "auto" ? resolveLocale(navigator.languages) : chosen;
   },
-  getServerSnapshot(): Locale {
-    return SITE_HOME_LOCALE;
-  },
 };
 
 /** The language right now, for code that is not a component (errors thrown while loading). */
 export function activeLocale(): Locale {
-  return typeof window === "undefined"
-    ? localeStore.getServerSnapshot()
-    : localeStore.getSnapshot();
+  return typeof window === "undefined" ? currentSite().homeLocale : localeStore.getSnapshot();
 }
 
 /** The interface's words right now, for code that is not a component. Components use `useI18n()`. */

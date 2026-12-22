@@ -1,26 +1,45 @@
 import type { Locale } from "@/i18n/locale";
-import { DEFAULT_WORLD, HOME, IS_HOME, WORLD, WORLDS } from "@/worlds";
+import { DEFAULT_WORLD, HOME, IS_HOME, worldOf, WORLDS } from "@/worlds";
 
 /**
- * What this build is, whichever it is: one world's map, or the front page that lists the worlds.
+ * What a page is, whichever it is: one world's map, or the front page that lists the worlds.
  * Anything that is not about the map itself (settings, language, analytics, donations) asks here
  * rather than asking the world, so it works on the front page too.
  */
+export interface Site {
+  /** "tinynyc", or "home": the settings namespace, and who a donation or an event is credited to */
+  id: string;
+  /** the name on the sign */
+  name: string;
+  /** the half of the wordmark after "tiny" */
+  wordmark: string;
+  /** the language baked into the HTML, shown until the visitor's own is known */
+  homeLocale: Locale;
+  /** the brand colour (--taxi) and the ink that reads on it */
+  accent: { color: string; ink: string };
+}
 
-/** "tinynyc", or "home": the settings namespace, and who a donation or an event is credited to. */
-export const SITE_ID = IS_HOME ? HOME : WORLD.id;
+/** The front page and its pages. It keeps the stylesheet's taxi yellow. */
+export const HOME_SITE: Site = {
+  id: HOME,
+  name: "tinyworlds",
+  wordmark: "worlds",
+  homeLocale: "en-US",
+  accent: { color: "#f7c21b", ink: "#1a1503" },
+};
 
-/** The name on the sign. */
-export const SITE_NAME = IS_HOME ? "tinyworlds" : `tiny${WORLD.wordmark}`;
+const sites = new Map<string, Site>([[HOME, HOME_SITE]]);
 
-/** The half of the wordmark after "tiny". */
-export const SITE_WORDMARK = IS_HOME ? "worlds" : WORLD.wordmark;
-
-/** The language baked into the HTML, shown until the visitor's own is known. */
-export const SITE_HOME_LOCALE: Locale = IS_HOME ? "en-US" : WORLD.homeLocale;
-
-/** The brand colour (--taxi) and the ink that reads on it. The front page keeps the stylesheet's taxi yellow. */
-export const SITE_ACCENT = IS_HOME ? { color: "#f7c21b", ink: "#1a1503" } : WORLD.accent;
+/** The site of a world's id, or of `HOME`: the same object each time. An unknown id throws. */
+export function siteOf(id: string): Site {
+  let site = sites.get(id);
+  if (!site) {
+    const { wordmark, homeLocale, accent } = worldOf(id);
+    site = { id, name: `tiny${wordmark}`, wordmark, homeLocale, accent };
+    sites.set(id, site);
+  }
+  return site;
+}
 
 /**
  * The places that are already worlds of this site, under every name they go by in the languages
@@ -58,8 +77,8 @@ export const worldUrl = (id: string, base = WORLDS_BASE): string => `${base}/${i
 export const worldCardUrl = (id: string, base = WORLDS_BASE, cards = CARDS_BASE): string =>
   cards ? `${cards}/${id}.jpg` : `${base}/${id}/og/${id}.jpg`;
 
-/** The sub-path this build is served under: empty for the front page at the site's root. */
-const BASE_PATH = trimmed(process.env.NEXT_PUBLIC_BASE_PATH);
+/** The sub-path the site is served under: empty at a domain's root. */
+export const BASE_PATH = trimmed(process.env.NEXT_PUBLIC_BASE_PATH);
 
 /**
  * The front page's moving pictures (public/loops/, made by tinyworlds-videos). Unlike the share

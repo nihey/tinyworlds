@@ -22,8 +22,8 @@ import type { MapEngine } from "@/map/engine";
 import { formatHash, parseWalkHash, writeHash, type WalkLink } from "@/map/hash";
 import type { Manifest } from "@/map/manifest";
 import type { Sight } from "@/map/sights";
-import { SITE_ID } from "@/site";
-import { WORLD } from "@/worlds";
+import { useWorld } from "@/components/site-provider";
+import type { World } from "@/worlds";
 
 /**
  * The street walk as the map sees it: opening it where the person was put down (after checking
@@ -50,8 +50,9 @@ const startOf = (drop: PlacedDrop, heading?: number): WalkStart => ({
 /** A walk link's spot as the map's first view: the walk opens there, over the map. */
 export function walkLinkView(
   hash: string,
+  world: World,
 ): { lon: number; lat: number; scale: number } | undefined {
-  const link = WORLD.walk ? parseWalkHash(hash) : null;
+  const link = world.walk ? parseWalkHash(hash) : null;
   return link ? { lon: link.lon, lat: link.lat, scale: WALK_MAP_SCALE } : undefined;
 }
 
@@ -109,8 +110,9 @@ export function useStreetWalk({
   onOpening: () => void;
 }): StreetWalk {
   const { t } = useI18n();
+  const world = useWorld();
   const version = manifest?.walk;
-  const canWalk = WORLD.walk === true && !!version;
+  const canWalk = world.walk === true && !!version;
 
   const [walk, setWalk] = useState<WalkStart | null>(null);
   const [Screen, setScreen] = useState<ComponentType<WalkScreenProps> | null>(null);
@@ -152,8 +154,8 @@ export function useStreetWalk({
 
   /** The walk opened: the page analytics hear of it (no click marks it). */
   const opened = useCallback(
-    () => siteEvent("walk_start", { world: SITE_ID }, { rybbit: true }),
-    [],
+    () => siteEvent("walk_start", { world: world.id }, { rybbit: true }),
+    [world],
   );
 
   // whether the browser can draw the walk: once it can, it is not asked again (the check is a
