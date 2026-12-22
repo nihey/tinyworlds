@@ -59,10 +59,11 @@ jobs:
           DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
           API_DEPLOY_WEBHOOK: ${{ secrets.API_DEPLOY_WEBHOOK }}
           ANNOUNCE_HOST: ${{ secrets.ANNOUNCE_HOST }}
+          DATA_CDN: ${{ secrets.DATA_CDN }}
         run: |
           # the logs are public: mask the host names inside the secrets too, for errors that name one
           host_of() { local rest="${1#*://}"; rest="${rest#*@}"; echo "${rest%%[/:]*}"; }
-          for value in "$DEPLOY_HOST" "$DEPLOY_URL" "$API_DEPLOY_WEBHOOK" "$ANNOUNCE_HOST"; do
+          for value in "$DEPLOY_HOST" "$DEPLOY_URL" "$API_DEPLOY_WEBHOOK" "$ANNOUNCE_HOST" "$DATA_CDN"; do
             if [[ -n "$value" ]]; then echo "::add-mask::$(host_of "$value")"; fi
           done
           install -d -m 700 ~/.ssh
@@ -77,6 +78,9 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
           API_URL: ${{ secrets.API_URL }}
+          # optional: a CDN for the maps' data, and its name for the privacy policy
+          DATA_CDN: ${{ secrets.DATA_CDN }}
+          DATA_CDN_NAME: ${{ secrets.DATA_CDN_NAME }}
           ANALYTICS_SRC: ${{ secrets.ANALYTICS_SRC }}
           ANALYTICS_SITE_ID: ${{ secrets.ANALYTICS_SITE_ID }}
           GTM_ID: ${{ secrets.GTM_ID }}

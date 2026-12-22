@@ -25,6 +25,7 @@ environment's secrets:
 | `DEPLOY_DIR` | directory on the server that holds `site/`, `nginx.conf` and `deployed/`, as the ssh target sees it: `.` for the upload user, whose key is held to that directory |
 | `DEPLOY_URL` | public origin of the site, no trailing slash; baked into the build as `NEXT_PUBLIC_SITE_URL` so share-card URLs are absolute |
 | `API_URL` | where the viewer finds the API's GraphQL endpoint (`/api/graphql` when the proxy routes it on the same origin); empty = no milestones |
+| `DATA_CDN`, `DATA_CDN_NAME` | optional: a content delivery network for the maps' data, the origin it answers at (`https://cdn.example.com`) and who runs it, as the privacy policy names them (below); empty = the site serves its own data |
 | `ANALYTICS_SRC`, `ANALYTICS_SITE_ID` | optional page analytics: tracker script URL and site id, baked into the build |
 | `GTM_ID` | optional Google Tag Manager container id (`GTM-XXXXXXX`), baked into the build as `NEXT_PUBLIC_GTM_ID`; Google Analytics is a tag inside the container |
 | `DONATE_URL`, `DONATE_URL_PT`, `DONATE_URL_ES` | optional donation links (hosted payment pages) by interface language; `DONATE_URL` is English and the fallback when the API is unreachable |
@@ -80,6 +81,30 @@ index or script keeps nginx's plain 404.
   secret is `STRIPE_WEBHOOK_SECRET`;
 - automatic deploys enabled on the application (Dokploy: on, so its deploy webhook answers),
   and that webhook's URL kept as `API_DEPLOY_WEBHOOK`.
+
+**A CDN for the maps' data (optional)**
+
+A map is mostly pictures, and each trip to a server far away is felt. A content delivery network
+keeps copies near the visitor. Any that can pull from an origin will do:
+
+1. make a zone that pulls from the site, on a host name of its own (`cdn.example.com`), that
+   respects the origin's `Cache-Control`, keeps the query string in its cache key (`?v=` is the
+   version) and serves **only** paths that match `/<world>/data/`. Without that rule it would
+   answer for the whole site under a second name, the API included, whose per-address limits
+   would then count every visitor through it as one;
+2. check it: `curl -sI "https://cdn.example.com/<world>/data/places.json?v=1"` answers 200 with
+   `access-control-allow-origin: *` (`nginx.conf` sends it), and `/api/graphql` there does not
+   answer;
+3. set `DATA_CDN` and `DATA_CDN_NAME` (here in `deploy/.env`, and as secrets of the `production`
+   environment), and move `LEGAL_UPDATED` (`tinyworlds-frontend/src/legal/updated.ts`): the
+   privacy policy then names the network, and promises donors a mail about a change that matters
+   to them;
+4. release. To go back, empty both and release again.
+
+Only files that name their version go through it. The manifests, which say what is current, the
+pages, their scripts and the API never do. Whatever it fails to give, the map asks of the site
+(`tinyworlds-frontend/src/map/cdn.ts`), so a network that is down costs nothing to notice, and one
+that never answers (blocked where the visitor is, say) costs five seconds as the page opens.
 
 ## On every push to main
 
