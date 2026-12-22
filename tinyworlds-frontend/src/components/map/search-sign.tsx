@@ -15,7 +15,7 @@ import { PlaceBullet, placeLabel } from "./place-types";
 import { Wordmark } from "./wordmark";
 
 interface SearchSignProps {
-  /** null while places.json is still on its way */
+  /** null until places.json is in: it comes after the first view's tiles, or once `onOpen` asks */
   index: SearchIndex | null;
   /** places.json could not be loaded */
   unavailable: boolean;
@@ -24,6 +24,8 @@ interface SearchSignProps {
   onChoose: (place: Place) => void;
   /** the box was emptied: drop the pin too */
   onClear: () => void;
+  /** the box was opened: its index is wanted now */
+  onOpen: () => void;
   inputRef: RefObject<HTMLInputElement | null>;
   className?: string;
   style?: React.CSSProperties;
@@ -58,6 +60,7 @@ export function SearchSign({
   onQueryChange,
   onChoose,
   onClear,
+  onOpen,
   inputRef,
   className,
   style,
@@ -178,6 +181,7 @@ export function SearchSign({
             }}
             onFocus={(e) => {
               setFocused(true);
+              onOpen();
               e.target.select();
             }}
             onBlur={() => setFocused(false)}

@@ -97,3 +97,23 @@ export class Pyramid {
 }
 
 export const tileKey = (z: number, tx: number, ty: number): string => `${z}/${tx}_${ty}`;
+
+/** What the browser says of the visitor's connection (Network Information API: not everywhere). */
+export interface ConnectionHint {
+  effectiveType?: string;
+  saveData?: boolean;
+}
+
+/** Tiles downloaded at once. Over HTTP/2 they share one connection, so what limits a view is the
+ * round trip: at 190 ms, 24 tiles took half as long 16 at a time as 6 at a time. */
+export const LOADS = 16;
+/** On a slow or a metered connection: there the bytes are the limit, and the tiles nearest the
+ * middle of the view should come before the rest rather than all of them together. */
+export const LOADS_SLOW = 6;
+
+/** How many tiles to download at once, by what the browser says of the connection (if anything). */
+export function loadsAtOnce(connection: ConnectionHint | undefined): number {
+  if (!connection) return LOADS;
+  if (connection.saveData) return LOADS_SLOW;
+  return /^(slow-2g|2g|3g)$/.test(connection.effectiveType ?? "") ? LOADS_SLOW : LOADS;
+}

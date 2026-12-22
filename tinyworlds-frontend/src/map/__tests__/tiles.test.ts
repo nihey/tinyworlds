@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { levelForScale, Pyramid, tileKey } from "../tiles";
+import { levelForScale, loadsAtOnce, Pyramid, tileKey } from "../tiles";
 
 /** row-major, LSB-first, like the pipeline writes it */
 function bitset(cols: number, rows: number, has: (tx: number, ty: number) => boolean): string {
@@ -82,5 +82,18 @@ describe("Pyramid", () => {
 
   it("names tiles the way the files are named", () => {
     expect(tileKey(2, 10, 7)).toBe("2/10_7");
+  });
+});
+
+describe("loadsAtOnce", () => {
+  it("fills the round trip when the browser says nothing, or says the link is good", () => {
+    expect(loadsAtOnce(undefined)).toBe(16);
+    expect(loadsAtOnce({})).toBe(16);
+    expect(loadsAtOnce({ effectiveType: "4g", saveData: false })).toBe(16);
+  });
+  it("keeps the nearest tiles first on a slow or a metered link", () => {
+    for (const effectiveType of ["slow-2g", "2g", "3g"])
+      expect(loadsAtOnce({ effectiveType })).toBe(6);
+    expect(loadsAtOnce({ effectiveType: "4g", saveData: true })).toBe(6);
   });
 });
