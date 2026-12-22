@@ -8,6 +8,7 @@ import {
   type LegalDoc,
   type LegalItem,
 } from "..";
+import { namingCdn } from "../cdn";
 import { legalParts, legalTokens } from "../parts";
 
 /** Every text of a document with where it is, in order. */
@@ -67,7 +68,13 @@ describe("legalParts", () => {
   });
 });
 
-describe.each(Object.entries(LEGAL))("the %s", (_kind, docs) => {
+const policies = {
+  ...LEGAL,
+  // what a build with a content delivery network says
+  "privacy policy with a CDN": namingCdn(LEGAL.privacy, "Example CDN"),
+};
+
+describe.each(Object.entries(policies))("the %s", (_kind, docs) => {
   const en = docs["en-US"];
 
   it("is in every language the interface speaks", () => {
@@ -103,6 +110,26 @@ describe.each(Object.entries(LEGAL))("the %s", (_kind, docs) => {
     const ids = en.sections.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(/^[a-z][a-z-]*$/);
+  });
+});
+
+describe("the policy's content delivery network", () => {
+  const points = (doc: LegalDoc) =>
+    doc.sections
+      .find((s) => s.id === "sharing")!
+      .blocks.flatMap((b) => (typeof b === "string" ? [] : b.items))
+      .map((it) => (typeof it === "string" ? it : it.term));
+
+  it("is named among those who see something, in every language, when the build has one", () => {
+    for (const locale of LOCALES) {
+      const before = points(LEGAL.privacy[locale]);
+      const after = points(namingCdn(LEGAL.privacy, "Example CDN")[locale]);
+      expect(after, locale).toEqual([...before.slice(0, -1), "Example CDN,", ...before.slice(-1)]);
+    }
+  });
+
+  it("is not mentioned when it has none", () => {
+    expect(namingCdn(LEGAL.privacy, "")).toBe(LEGAL.privacy);
   });
 });
 

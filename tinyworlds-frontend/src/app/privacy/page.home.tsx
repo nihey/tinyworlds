@@ -1,4 +1,5 @@
 import { LegalPage } from "@/components/legal/legal-page";
+import { CDN_NAME, namingCdn } from "@/legal/cdn";
 import { legalMetadata } from "@/legal/metadata";
 import { PRIVACY } from "@/legal/privacy";
 
@@ -7,5 +8,5 @@ import { PRIVACY } from "@/legal/privacy";
 export const metadata = legalMetadata("privacy");
 
 export default function Page() {
-  return <LegalPage kind="privacy" docs={PRIVACY} />;
+  return <LegalPage kind="privacy" docs={namingCdn(PRIVACY, CDN_NAME)} />;
 }

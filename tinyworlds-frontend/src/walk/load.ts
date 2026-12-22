@@ -1,3 +1,4 @@
+import { fetchData } from "@/map/cdn";
 import { worldDataUrl } from "@/map/data";
 import type { Projection } from "@/map/projection";
 import { G, isMapDeck, readCell, type WalkCell } from "./cell";
@@ -375,7 +376,7 @@ function within(pts: Float32Array, e: number, n: number, r: number): boolean {
 }
 
 async function bytesOf(url: string): Promise<Uint8Array> {
-  const res = await fetch(url);
+  const res = await fetchData(url);
   if (!res.ok) throw new WalkDataError(`${url}: ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
 }
@@ -391,7 +392,7 @@ export function walkData(version: string | undefined): Promise<WalkData> {
   let p = loading.get(key);
   if (!p) {
     p = (async () => {
-      const res = await fetch(worldDataUrl("walk/walk.json", version));
+      const res = await fetchData(worldDataUrl("walk/walk.json", version));
       if (!res.ok) throw new WalkDataError(`walk.json: ${res.status}`);
       const ix = parseWalkIndex(await res.json());
       return new WalkData(ix, async (i, j) => {
